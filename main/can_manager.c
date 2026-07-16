@@ -75,7 +75,7 @@ void init_can_buses(void) {
 
     if (twai_new_node_onchip(&node_config_comfort, &node_comfort) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to install TWAI Comfort node on-chip.");
-        return;
+        node_comfort = NULL;
     }
 
     // TWAI CAN Driver 2 configuration (Motor CAN - 500 kbps)
@@ -91,8 +91,8 @@ void init_can_buses(void) {
     };
 
     if (twai_new_node_onchip(&node_config_motor, &node_motor) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to install TWAI Motor node on-chip.");
-        return;
+        ESP_LOGW(TAG, "Failed to install TWAI Motor node on-chip (not supported on this chip).");
+        node_motor = NULL;
     }
 
     twai_event_callbacks_t callbacks = {
@@ -100,18 +100,25 @@ void init_can_buses(void) {
         .on_state_change = on_state_change,
     };
 
-    if (twai_node_register_event_callbacks(node_comfort, &callbacks, NULL) != ESP_OK ||
-        twai_node_register_event_callbacks(node_motor, &callbacks, NULL) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to register TWAI event callbacks");
-        return;
+    if (node_comfort) {
+        if (twai_node_register_event_callbacks(node_comfort, &callbacks, NULL) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to register TWAI Comfort event callbacks");
+        } else if (twai_node_enable(node_comfort) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to enable TWAI Comfort node");
+        } else {
+            ESP_LOGI(TAG, "TWAI Comfort Node Enabled (100kbps, TX=%d, RX=%d)", TX_PIN_COMFORT, RX_PIN_COMFORT);
+        }
     }
 
-    if (twai_node_enable(node_comfort) != ESP_OK || twai_node_enable(node_motor) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to enable TWAI nodes");
-        return;
+    if (node_motor) {
+        if (twai_node_register_event_callbacks(node_motor, &callbacks, NULL) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to register TWAI Motor event callbacks");
+        } else if (twai_node_enable(node_motor) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to enable TWAI Motor node");
+        } else {
+            ESP_LOGI(TAG, "TWAI Motor Node Enabled (500kbps, TX=%d, RX=%d)", TX_PIN_MOTOR, RX_PIN_MOTOR);
+        }
     }
-    ESP_LOGI(TAG, "TWAI Nodes Enabled. Comfort=100kbps (TX=%d, RX=%d), Motor=500kbps (TX=%d, RX=%d)", 
-             TX_PIN_COMFORT, RX_PIN_COMFORT, TX_PIN_MOTOR, RX_PIN_MOTOR);
 }
 
 esp_err_t transmit_can_frame(twai_node_handle_t handle, uint32_t id, uint8_t dlc, bool extd, bool rtr, const uint8_t *data) {
