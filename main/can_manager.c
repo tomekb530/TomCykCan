@@ -142,7 +142,7 @@ esp_err_t transmit_can_frame(twai_node_handle_t handle, uint32_t id, uint8_t dlc
 void flush_ws_batch(void) {
     if (ws_batch_count == 0) return;
 
-    static char ws_batch_payload[3072];
+    static char ws_batch_payload[5120];
     int len = snprintf(ws_batch_payload, sizeof(ws_batch_payload), "{\"t\":\"rxb\",\"f\":[");
     
     for (int i = 0; i < ws_batch_count; i++) {
@@ -191,20 +191,21 @@ void twai_rx_task(void *pvParameters) {
                 xQueueSend(log_queue, &log_msg, 0); // Non-blocking push
             }
 
-            // Add to WS batch
+            // Add to WS batch if not full
             if (ws_batch_count < WS_BATCH_SIZE) {
                 ws_batch_buffer[ws_batch_count++] = msg;
-            } else {
-                ESP_LOGE(TAG, "WS batch buffer overflow. Message discarded.");
             }
-            if (ws_batch_count >= WS_BATCH_SIZE) {
+
+            // Flush only if batch is full and at least 100 ms has passed since last flush
+            uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
+            if (ws_batch_count >= WS_BATCH_SIZE && (now - last_ws_flush_time >= 100)) {
                 flush_ws_batch();
             }
         }
 
         // Periodic flush check
         uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
-        if (ws_batch_count > 0 && (now - last_ws_flush_time >= 50)) {
+        if (ws_batch_count > 0 && (now - last_ws_flush_time >= 100)) {
             flush_ws_batch();
         }
     }
