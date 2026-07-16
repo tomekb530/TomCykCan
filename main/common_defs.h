@@ -65,6 +65,7 @@ typedef struct {
 // Queue Handles
 extern QueueHandle_t rx_queue;
 extern QueueHandle_t log_queue;
+extern SemaphoreHandle_t log_file_mutex;
 
 // TWAI Node Handles
 extern twai_node_handle_t node_comfort;

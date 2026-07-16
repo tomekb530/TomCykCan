@@ -185,7 +185,11 @@ void twai_rx_task(void *pvParameters) {
             }
 
             // Add to WS batch
-            ws_batch_buffer[ws_batch_count++] = msg;
+            if (ws_batch_count < WS_BATCH_SIZE) {
+                ws_batch_buffer[ws_batch_count++] = msg;
+            } else {
+                ESP_LOGE(TAG, "WS batch buffer overflow. Message discarded.");
+            }
             if (ws_batch_count >= WS_BATCH_SIZE) {
                 flush_ws_batch();
             }

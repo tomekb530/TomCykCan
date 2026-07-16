@@ -9,6 +9,7 @@ const char *TAG = "CAN_GATEWAY";
 // Global Variables Definitions
 QueueHandle_t rx_queue = NULL;
 QueueHandle_t log_queue = NULL;
+SemaphoreHandle_t log_file_mutex = NULL;
 httpd_handle_t server = NULL;
 bool logging_enabled = true;
 
@@ -23,6 +24,13 @@ void app_main(void) {
     // Initializations
     wifi_init_ap();
     init_spiffs();
+
+    // Create Mutex for log file thread safety
+    log_file_mutex = xSemaphoreCreateMutex();
+    if (log_file_mutex == NULL) {
+        ESP_LOGE(TAG, "Failed to create log file mutex");
+        return;
+    }
 
     // Allocate FreeRTOS Queues
     rx_queue = xQueueCreate(100, sizeof(rx_message_t));
