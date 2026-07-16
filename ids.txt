@@ -1,0 +1,23 @@
+//Window Variables use ID HEX 0x391
+unsigned char comfortUp[3] = { 85,128,0 }; //put windows up
+unsigned char comfortDown[3] = { 170,128,0 }; //put windows down
+unsigned char driverWindowUp[3] = { 1,0,0 }; //Driver windows up
+unsigned char driversWindowDown[3] = { 2,0,0 }; //Drivers windows down
+unsigned char passengerWindowUp[3] = { 4,0,0 }; //Passenger windows up
+unsigned char passengerWindowDown[3] = { 8,0,0 }; //Passenger windows down
+unsigned char rearPassengerWindowUp[3] = { 16,0,0 }; //Rear Passenger windows up
+unsigned char rearPassengerWindowDown[3] = { 32,0,0 }; //Rear Passenger windows down
+unsigned char rearDriverWindowUp[3] = { 64,0,0 }; //Rear Drivers windows up
+unsigned char rearDriversWindowDown[3] = { 128,0,0 }; //Rear Drivers windows down
+
+
+unsigned char lockAll[5] = { 138,85,0,1,0 }; //Lock all doors with alarm active
+unsigned char unlockAll[5] = { 74,170,0,2,0 }; //unlock all doors
+unsigned char lockDrivers[5] = { 0,1,0,0,0 }; //Lock drivers door
+unsigned char unlockDrivers[5] = { 0,2,0,0,0 }; //Unlock drivers door
+unsigned char lockPassengers[5] = { 0,4,0,0,0 }; //Lock passenger door
+unsigned char unlockPassenger[5] = { 0,8,0,0,0 }; //Unlock passenger door
+unsigned char lockRearPassengers[5] = { 0,16,0,0,0 }; //Lock rear drivers door
+unsigned char unlockRearPassengers[5] = { 0,32,0,0,0 }; //Unlock rear drivers door
+unsigned char lockRearDrivers[5] = { 0,64,0,0,0 }; //Lock rear passenger door
+unsigned char unlockRearDrivers[5] = { 0,128,0,0,0 }; //Unlock rear passenger door
