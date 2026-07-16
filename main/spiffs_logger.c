@@ -59,10 +59,32 @@ void init_spiffs(void) {
         ESP_LOGE(TAG, "Failed to open SPIFFS directory for listing");
     }
 
-    // Check space status
+    // Check for filesystem corruption (abnormal ghost space)
     if (ret == ESP_OK) {
         size_t ghost_space = (used > files_size_sum) ? (used - files_size_sum) : 0;
         ESP_LOGI(TAG, "SPIFFS Space Status: Files size sum: %d bytes, Ghost space: %d bytes", (int)files_size_sum, (int)ghost_space);
+        
+        if (used > 100 * 1024 && ghost_space > 100 * 1024) {
+            ESP_LOGW(TAG, "Abnormal SPIFFS ghost space detected (%d KB). Filesystem is likely corrupted. Formatting...", (int)(ghost_space / 1024));
+            esp_vfs_spiffs_unregister(conf.partition_label);
+            esp_err_t format_err = esp_spiffs_format(conf.partition_label);
+            if (format_err == ESP_OK) {
+                ESP_LOGI(TAG, "SPIFFS formatted successfully. Re-registering...");
+                ret = esp_vfs_spiffs_register(&conf);
+                if (ret == ESP_OK) {
+                    esp_spiffs_info(NULL, &total, &used);
+                    ESP_LOGI(TAG, "SPIFFS remounted. Total: %d, Used: %d", (int)total, (int)used);
+                } else {
+                    ESP_LOGE(TAG, "Failed to re-register SPIFFS: %s", esp_err_to_name(ret));
+                    spiffs_initialized = false;
+                    return;
+                }
+            } else {
+                ESP_LOGE(TAG, "Failed to format SPIFFS: %s", esp_err_to_name(format_err));
+                spiffs_initialized = false;
+                return;
+            }
+        }
     }
 
     // Ensure log file exists
@@ -116,30 +138,41 @@ void flush_log_buffer(void) {
         return;
     }
 
-    // Rotation logic based on file size (100 KB limit to fit 576 KB partition)
+    // 1. Rotation logic based on file size (200 KB limit to fit 576 KB partition)
     struct stat st;
     if (stat(LOG_FILE_PATH, &st) == 0) {
-        if (st.st_size > 100 * 1024) { // 100 KB limit
+        if (st.st_size > 200 * 1024) { // 200 KB limit
             unlink(LOG_FILE_OLD);
             rename(LOG_FILE_PATH, LOG_FILE_OLD);
-            ESP_LOGW(TAG, "Log file exceeded 100 KB limit. Rotated to %s", LOG_FILE_OLD);
+            ESP_LOGW(TAG, "Log file exceeded 200 KB limit. Rotated to %s", LOG_FILE_OLD);
+        }
+    }
+
+    // 2. Drive safety check: Ensure we have at least 50 KB of free space
+    struct statvfs s;
+    if (statvfs("/spiffs", &s) == 0) {
+        size_t free_space = s.f_bfree * s.f_frsize;
+        if (free_space < 50 * 1024) {
+            // Try deleting the old log first to free up space
+            struct stat st_old;
+            if (stat(LOG_FILE_OLD, &st_old) == 0) {
+                unlink(LOG_FILE_OLD);
+                ESP_LOGW(TAG, "Low SPIFFS space (%d KB). Deleted old log file.", (int)(free_space / 1024));
+            }
+            
+            // Re-check space
+            if (statvfs("/spiffs", &s) == 0) {
+                free_space = s.f_bfree * s.f_frsize;
+            }
+            if (free_space < 50 * 1024) {
+                // Still low on space: clear current log file as fallback to keep newest data
+                unlink(LOG_FILE_PATH);
+                ESP_LOGE(TAG, "SPIFFS critical space warning. Cleared active log file.");
+            }
         }
     }
 
     FILE *f = fopen(LOG_FILE_PATH, "a");
-    if (f == NULL) {
-        if (errno == ENOSPC || errno == EIO) {
-            ESP_LOGW(TAG, "Failed to open log file due to space/I/O error (errno=%d). Deleting old log to recover...", errno);
-            unlink(LOG_FILE_OLD);
-            f = fopen(LOG_FILE_PATH, "a");
-        }
-        if (f == NULL) {
-            ESP_LOGE(TAG, "Still failed to open log file. Clearing current log file...");
-            unlink(LOG_FILE_PATH);
-            f = fopen(LOG_FILE_PATH, "a");
-        }
-    }
-
     if (f == NULL) {
         static uint32_t last_error_time = 0;
         uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
@@ -174,20 +207,19 @@ void logging_task(void *pvParameters) {
     last_flush_time = xTaskGetTickCount() * portTICK_PERIOD_MS;
 
     while (1) {
-        if (xQueueReceive(log_queue, &msg, pdMS_TO_TICKS(100)) == pdTRUE) {
+        if (xQueueReceive(log_queue, &msg, pdMS_TO_TICKS(500)) == pdTRUE) {
             if (log_buffer_count < LOG_BUFFER_SIZE) {
                 log_buffer[log_buffer_count++] = msg;
+            } else {
+                ESP_LOGE(TAG, "Log buffer overflow. Message discarded.");
             }
-
-            // Flush only if buffer is full and at least 2 seconds have passed since last flush
-            uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
-            if (log_buffer_count >= LOG_BUFFER_SIZE && (now - last_flush_time >= 2000)) {
+            if (log_buffer_count >= LOG_BUFFER_SIZE) {
                 flush_log_buffer();
             }
         } else {
-            // Periodic flush check: flush if at least 2 seconds have passed and we have some messages
+            // Periodic flush every 1 second if queue is empty
             uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
-            if (log_buffer_count > 0 && (now - last_flush_time >= 2000)) {
+            if (log_buffer_count > 0 && (now - last_flush_time >= 1000)) {
                 flush_log_buffer();
             }
         }

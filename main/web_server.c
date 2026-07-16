@@ -241,7 +241,6 @@ httpd_handle_t start_webserver(void) {
   httpd_config_t config = HTTPD_DEFAULT_CONFIG();
   config.close_fn = NULL;
   config.open_fn = NULL;
-  config.lru_purge_enable = true; // Automatically close oldest socket when slots are full
 
   ESP_LOGI(TAG, "Starting Web Server...");
   if (httpd_start(&server_hdl, &config) == ESP_OK) {
