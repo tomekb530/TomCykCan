@@ -2019,21 +2019,58 @@
         }
 
         function loadLuaTemplate() {
-            const template = `-- Szablon Skryptu CAN Gateway (Automatyzacja w tle na ESP32 w Lua 5.4)
+            const template = `setDebug(false)
 
--- 1. Funkcja wywoływana automatycznie dla każdej przychodzącej ramki CAN:
-function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)
-    if bus == 0 and id == 0x1A0 and (d0 & 0x0F) > 5 then
-        -- canSend(1, 0x200, 2, 0xFF, 0x01, 0, 0, 0, 0, 0, 0)
+local dlugieActive = false
+local speechPrevState = false
+
+local kluczykPhase = 0
+local kluczykTimer = 0
+local kluczykCooldown = 0
+
+-- Timer IDs: 1 = Mowienie (Dlugie), 2 = Kluczyk
+local function obslugaMowienie(d0, d1)
+    local isPressed = (d0 == 60 and d1 == 42)
+    if isPressed and not speechPrevState then
+        speechPrevState = true
+        dlugieActive = not dlugieActive
+        if dlugieActive then
+            startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0)
+        else
+            stopSpam(1)
+        end
+    elseif not isPressed then
+        speechPrevState = false
     end
 end
 
--- 2. Funkcja wywoływana cyklicznie w tle co 50ms (Autonomiczny Timer):
-local last_hb = 0
+local function obslugaKluczyk(d0, d1, d2)
+    if d0 == 74 and d1 == 170 and d2 == 10 then
+        local now = millis()
+        if now > kluczykCooldown then
+            kluczykCooldown = now + 2500
+            kluczykPhase = 1
+            kluczykTimer = now + 500
+            startSpam(2, 0, 0x2C1, 3, 100, 40, 0, 0)
+        end
+    end
+end
+
+function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)
+    if bus == 0 then
+        if id == 0x5C3 then obslugaMowienie(d0, d1) end
+        if id == 0x291 then obslugaKluczyk(d0, d1, d2) end
+    end
+end
+
 function onTick(ms)
-    if ms - last_hb >= 1000 then
-        last_hb = ms
-        print("Heartbeat Uptime (ms):", ms)
+    if kluczykPhase == 1 and ms >= kluczykTimer then
+        kluczykPhase = 2
+        kluczykTimer = ms + 500
+        startSpam(2, 0, 0x2C1, 3, 100, 20, 0, 0)
+    elseif kluczykPhase == 2 and ms >= kluczykTimer then
+        kluczykPhase = 0
+        stopSpam(2)
     end
 end`;
             document.getElementById('lua-code-editor').value = template;

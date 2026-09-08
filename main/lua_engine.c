@@ -19,6 +19,7 @@ static uint32_t last_ws_log_time = 0;
 
 typedef struct {
   bool active;
+  uint32_t timer_id;
   uint8_t bus;
   uint32_t id;
   uint8_t dlc;
@@ -101,23 +102,24 @@ static int lua_set_debug(lua_State *ls) {
 
 static int lua_start_spam(lua_State *ls) {
   int nargs = lua_gettop(ls);
-  if (nargs < 4)
+  if (nargs < 5)
     return 0;
 
-  uint8_t bus = (uint8_t)luaL_checkinteger(ls, 1);
-  uint32_t id = (uint32_t)luaL_checkinteger(ls, 2);
-  uint8_t dlc = (uint8_t)luaL_checkinteger(ls, 3);
-  uint32_t period_ms = (uint32_t)luaL_checkinteger(ls, 4);
+  uint32_t timer_id = (uint32_t)luaL_checkinteger(ls, 1);
+  uint8_t bus = (uint8_t)luaL_checkinteger(ls, 2);
+  uint32_t id = (uint32_t)luaL_checkinteger(ls, 3);
+  uint8_t dlc = (uint8_t)luaL_checkinteger(ls, 4);
+  uint32_t period_ms = (uint32_t)luaL_checkinteger(ls, 5);
   if (period_ms < 10) period_ms = 10;
 
   uint8_t data[8] = {0};
-  for (int i = 0; i < dlc && i < 8 && (5 + i) <= nargs; i++) {
-    data[i] = (uint8_t)luaL_checkinteger(ls, 5 + i);
+  for (int i = 0; i < dlc && i < 8 && (6 + i) <= nargs; i++) {
+    data[i] = (uint8_t)luaL_checkinteger(ls, 6 + i);
   }
 
   int target_slot = -1;
   for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
-    if (spam_slots[i].active && spam_slots[i].bus == bus && spam_slots[i].id == id) {
+    if (spam_slots[i].active && spam_slots[i].timer_id == timer_id) {
       target_slot = i;
       break;
     }
@@ -132,6 +134,7 @@ static int lua_start_spam(lua_State *ls) {
   }
 
   if (target_slot != -1) {
+    spam_slots[target_slot].timer_id = timer_id;
     spam_slots[target_slot].bus = bus;
     spam_slots[target_slot].id = id;
     spam_slots[target_slot].dlc = dlc;
@@ -140,7 +143,7 @@ static int lua_start_spam(lua_State *ls) {
     spam_slots[target_slot].last_sent_ms = 0;
     spam_slots[target_slot].active = true;
     if (lua_debug_logging) {
-      ESP_LOGI(TAG, "[Lua API] startSpam -> Bus %d | ID: 0x%" PRIx32 " | Period: %" PRIu32 "ms", bus, id, period_ms);
+      ESP_LOGI(TAG, "[Lua API] startSpam -> Timer %" PRIu32 " | Bus %d | ID: 0x%" PRIx32 " | Period: %" PRIu32 "ms", timer_id, bus, id, period_ms);
     }
   } else {
     ESP_LOGW(TAG, "[Lua API] startSpam -> No free slots available!");
@@ -151,12 +154,12 @@ static int lua_start_spam(lua_State *ls) {
 static int lua_stop_spam(lua_State *ls) {
   int nargs = lua_gettop(ls);
   if (nargs >= 1) {
-    uint32_t id = (uint32_t)luaL_checkinteger(ls, 1);
+    uint32_t timer_id = (uint32_t)luaL_checkinteger(ls, 1);
     for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
-      if (spam_slots[i].active && spam_slots[i].id == id) {
+      if (spam_slots[i].active && spam_slots[i].timer_id == timer_id) {
         spam_slots[i].active = false;
         if (lua_debug_logging) {
-          ESP_LOGI(TAG, "[Lua API] stopSpam -> Stopped ID: 0x%" PRIx32, id);
+          ESP_LOGI(TAG, "[Lua API] stopSpam -> Stopped Timer ID: %" PRIu32, timer_id);
         }
       }
     }
