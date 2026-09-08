@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="pl">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -11,17 +12,17 @@
             --bg-panel: rgba(26, 29, 38, 0.6);
             --border-glow: rgba(0, 229, 255, 0.15);
             --border-color: rgba(255, 255, 255, 0.08);
-            
+
             --text-primary: #f1f5f9;
             --text-secondary: #94a3b8;
             --text-muted: #64748b;
-            
+
             --neon-blue: #00e5ff;
             --neon-green: #39ff14;
             --neon-pink: #ff007f;
             --neon-purple: #bd00ff;
             --neon-amber: #ffaa00;
-            
+
             --shadow-glow: 0 0 15px rgba(0, 229, 255, 0.2);
             --font-main: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
             --font-mono: "Courier New", Courier, monospace;
@@ -171,8 +172,15 @@
         }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(5px); }
-            to { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
         h2 {
@@ -331,12 +339,12 @@
             border-radius: 50%;
         }
 
-        input:checked + .slider {
+        input:checked+.slider {
             background-color: rgba(0, 229, 255, 0.2);
             border-color: var(--neon-blue);
         }
 
-        input:checked + .slider:before {
+        input:checked+.slider:before {
             transform: translateX(20px);
             background-color: var(--neon-blue);
             box-shadow: 0 0 5px var(--neon-blue);
@@ -431,8 +439,13 @@
         }
 
         @keyframes flashRow {
-            0% { background-color: rgba(0, 229, 255, 0.1); }
-            100% { background-color: transparent; }
+            0% {
+                background-color: rgba(0, 229, 255, 0.1);
+            }
+
+            100% {
+                background-color: transparent;
+            }
         }
 
         .font-mono {
@@ -545,9 +558,11 @@
             .transmitter-grid {
                 grid-template-columns: 1fr;
             }
+
             .container {
                 flex-direction: column;
             }
+
             .sidebar {
                 width: 100%;
                 border-right: none;
@@ -556,9 +571,11 @@
                 overflow-x: auto;
                 padding: 0.75rem 1rem;
             }
+
             .nav-btn {
                 white-space: nowrap;
             }
+
             .main-content {
                 max-height: none;
             }
@@ -645,8 +662,55 @@
             padding-bottom: 0.5rem;
             border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         }
+
+        /* Lua Code Editor Overlay & Syntax Highlighting */
+        .code-editor-container {
+            position: relative;
+            height: 360px;
+            background: #08090c;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-editor-container pre,
+        .code-editor-container textarea {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            tab-size: 4;
+            -moz-tab-size: 4;
+            white-space: pre;
+            overflow: auto;
+            box-sizing: border-box;
+            border: none;
+            outline: none;
+        }
+
+        .code-editor-container pre {
+            pointer-events: none;
+            color: var(--text-primary);
+            background: transparent;
+            z-index: 1;
+        }
+
+        .code-editor-container textarea {
+            color: transparent;
+            caret-color: #39ff14;
+            background: transparent;
+            z-index: 2;
+            resize: none;
+        }
     </style>
 </head>
+
 <body>
 
     <header>
@@ -654,7 +718,8 @@
             <!-- Steering Wheel / CAN Bus Hub SVG Icon -->
             <svg class="logo-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
                 <circle cx="12" cy="12" r="10"></circle>
-                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+                </path>
                 <path d="M2 12h20"></path>
             </svg>
             <div class="logo-text">
@@ -671,24 +736,44 @@
     <div class="container">
         <nav class="sidebar">
             <button class="nav-btn active" onclick="showTab('dashboard')">
-                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"></rect><rect x="14" y="3" width="7" height="5" rx="1"></rect><rect x="14" y="12" width="7" height="9" rx="1"></rect><rect x="3" y="16" width="7" height="5" rx="1"></rect></svg>
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                    <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                    <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+                </svg>
                 Pulpit
             </button>
             <button class="nav-btn" onclick="showTab('live-monitor')">
-                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"></path></svg>
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
                 Podgląd na żywo
             </button>
             <button class="nav-btn" onclick="showTab('analyzer')">
-                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 20V10M12 20V4M6 20v-6"></path></svg>
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                </svg>
                 Analizator ID
             </button>
             <button class="nav-btn" onclick="showTab('transmitter')">
-                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path>
+                </svg>
                 Nadajnik CAN
             </button>
             <button class="nav-btn" onclick="showTab('logs')">
-                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6z"></path><path d="M12 7v5l3 3"></path></svg>
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M21 12V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6z"></path>
+                    <path d="M12 7v5l3 3"></path>
+                </svg>
                 Logi SPIFFS
+            </button>
+            <button class="nav-btn" onclick="showTab('lua-editor')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path>
+                </svg>
+                Skrypty Lua
             </button>
         </nav>
 
@@ -698,44 +783,74 @@
                 <h2>Statystyki Systemowe</h2>
                 <div class="grid-layout" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
                     <div class="card">
-                        <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
                             <span>Szyna 1: CAN Comfort</span>
                             <span class="badge" id="can-comfort-state" style="color:var(--neon-green)">ACTIVE</span>
                         </div>
                         <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
                             100 kbps | TX=GPIO 21, RX=GPIO 3
                         </div>
-                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.95rem;">
-                            <div>Odebrane: <span class="font-mono" style="color:var(--neon-blue); font-weight:bold; font-size:1.1rem;" id="rx-comfort-val">0</span></div>
-                            <div>Błędy RX: <span class="font-mono" id="rx-err-comfort-val" style="color:var(--text-secondary)">0</span></div>
+                        <div
+                            style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.95rem;">
+                            <div>Odebrane: <span class="font-mono"
+                                    style="color:var(--neon-blue); font-weight:bold; font-size:1.1rem;"
+                                    id="rx-comfort-val">0</span></div>
+                            <div>Błędy RX: <span class="font-mono" id="rx-err-comfort-val"
+                                    style="color:var(--text-secondary)">0</span></div>
                         </div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.95rem;">
-                            <div>Wysłane: <span class="font-mono" style="color:var(--neon-purple); font-weight:bold; font-size:1.1rem;" id="tx-comfort-val">0</span></div>
-                            <div>Błędy TX: <span class="font-mono" id="tx-err-comfort-val" style="color:var(--text-secondary)">0</span></div>
+                            <div>Wysłane: <span class="font-mono"
+                                    style="color:var(--neon-purple); font-weight:bold; font-size:1.1rem;"
+                                    id="tx-comfort-val">0</span></div>
+                            <div>Błędy TX: <span class="font-mono" id="tx-err-comfort-val"
+                                    style="color:var(--text-secondary)">0</span></div>
                         </div>
                     </div>
 
                     <div class="card">
-                        <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
                             <span>Szyna 2: CAN Motor</span>
                             <span class="badge" id="can-motor-state" style="color:var(--neon-green)">ACTIVE</span>
                         </div>
                         <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
                             500 kbps | TX=GPIO 22, RX=GPIO 23
                         </div>
-                        <div style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.95rem;">
-                            <div>Odebrane: <span class="font-mono" style="color:var(--neon-blue); font-weight:bold; font-size:1.1rem;" id="rx-motor-val">0</span></div>
-                            <div>Błędy RX: <span class="font-mono" id="rx-err-motor-val" style="color:var(--text-secondary)">0</span></div>
+                        <div
+                            style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.95rem;">
+                            <div>Odebrane: <span class="font-mono"
+                                    style="color:var(--neon-blue); font-weight:bold; font-size:1.1rem;"
+                                    id="rx-motor-val">0</span></div>
+                            <div>Błędy RX: <span class="font-mono" id="rx-err-motor-val"
+                                    style="color:var(--text-secondary)">0</span></div>
                         </div>
                         <div style="display: flex; justify-content: space-between; font-size: 0.95rem;">
-                            <div>Wysłane: <span class="font-mono" style="color:var(--neon-purple); font-weight:bold; font-size:1.1rem;" id="tx-motor-val">0</span></div>
-                            <div>Błędy TX: <span class="font-mono" id="tx-err-motor-val" style="color:var(--text-secondary)">0</span></div>
+                            <div>Wysłane: <span class="font-mono"
+                                    style="color:var(--neon-purple); font-weight:bold; font-size:1.1rem;"
+                                    id="tx-motor-val">0</span></div>
+                            <div>Błędy TX: <span class="font-mono" id="tx-err-motor-val"
+                                    style="color:var(--text-secondary)">0</span></div>
+                        </div>
+                        <div class="toggle-container"
+                            style="border-top: 1px solid var(--border-color); margin-top: 0.75rem; padding-top: 0.75rem;">
+                            <div>
+                                <div style="font-weight:600; font-size:0.85rem;">Przesyłanie do podglądu</div>
+                                <div style="font-size:0.75rem; color:var(--text-muted)">Włącza/wyłącza ramki w
+                                    podglądzie</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="dashboard-motor-preview-switch"
+                                    onchange="toggleMotorPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
                         </div>
                     </div>
 
                     <div class="card">
                         <div class="card-title">Pamięć SPIFFS</div>
-                        <div class="stat-val" id="spiffs-val" style="margin-bottom:0.25rem; font-size:1.5rem;">0 / 0 KB</div>
+                        <div class="stat-val" id="spiffs-val" style="margin-bottom:0.25rem; font-size:1.5rem;">0 / 0 KB
+                        </div>
                         <div class="progress-container" style="margin-bottom:0.25rem;">
                             <div class="progress-bar" id="spiffs-bar"></div>
                         </div>
@@ -749,7 +864,8 @@
                     <div class="card-title">Szczegóły Punktu Dostępowego (AP)</div>
                     <div class="form-group" style="margin-bottom:0.5rem;">
                         <label>SSID sieci Wi-Fi:</label>
-                        <div class="font-mono" style="font-size:1.1rem; color: var(--neon-blue);">DylizanRozpusty_CAN</div>
+                        <div class="font-mono" style="font-size:1.1rem; color: var(--neon-blue);">DylizanRozpusty_CAN
+                        </div>
                     </div>
                     <div class="form-group" style="margin-bottom:0.5rem;">
                         <label>Hasło:</label>
@@ -765,7 +881,7 @@
             <!-- TAB: LIVE MONITOR -->
             <div id="live-monitor" class="tab-panel">
                 <h2>Podgląd Ramek CAN w Czasie Rzeczywistym</h2>
-                
+
                 <div class="filter-panel">
                     <div class="filter-item" style="flex: 1.5; min-width: 150px;">
                         <label for="filter-bus">Szyna CAN:</label>
@@ -777,11 +893,26 @@
                     </div>
                     <div class="filter-item" style="flex: 2; min-width: 200px;">
                         <label for="filter-id-include">Filtruj ID (np. 1A0, 2B3, lub 100-200):</label>
-                        <input type="text" id="filter-id-include" class="form-control" placeholder="Puste = wszystkie" oninput="applyFilters()">
+                        <input type="text" id="filter-id-include" class="form-control" placeholder="Puste = wszystkie"
+                            oninput="applyFilters()">
                     </div>
                     <div class="filter-item" style="flex: 2; min-width: 200px;">
                         <label for="filter-id-exclude">Wyklucz ID (np. 540):</label>
-                        <input type="text" id="filter-id-exclude" class="form-control" placeholder="Wyklucz ID rozdzielając przecinkami" oninput="applyFilters()">
+                        <input type="text" id="filter-id-exclude" class="form-control"
+                            placeholder="Wyklucz ID rozdzielając przecinkami" oninput="applyFilters()">
+                    </div>
+                    <div class="filter-item" style="flex: 1.5; min-width: 160px;">
+                        <label>Ramki CAN Motor:</label>
+                        <div class="toggle-container"
+                            style="padding: 0.45rem 0; justify-content: flex-start; gap: 0.5rem;">
+                            <label class="switch">
+                                <input type="checkbox" id="live-motor-preview-switch"
+                                    onchange="toggleMotorPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                            <span id="live-motor-preview-label"
+                                style="font-size:0.85rem; color:var(--text-secondary)">Wyłączone</span>
+                        </div>
                     </div>
                     <div class="filter-item" style="flex: 1; min-width: 100px;">
                         <label>&nbsp;</label>
@@ -825,7 +956,8 @@
             <div id="analyzer" class="tab-panel">
                 <h2>Analiza Aktywnych ID (Grupowanie)</h2>
                 <p style="color:var(--text-secondary); margin-bottom:1rem;">
-                    Unikalne ID ramek wykryte na obu szynach z automatycznym wykrywaniem zmian danych (zmienione bajty są podświetlane na żywo).
+                    Unikalne ID ramek wykryte na obu szynach z automatycznym wykrywaniem zmian danych (zmienione bajty
+                    są podświetlane na żywo).
                 </p>
                 <div class="table-container">
                     <table id="analyzer-table">
@@ -858,7 +990,7 @@
                 <div class="transmitter-grid">
                     <div class="card">
                         <div class="card-title">Nowa Ramka CAN</div>
-                        
+
                         <div class="form-group">
                             <label for="tx-bus">Szyna docelowa:</label>
                             <select id="tx-bus" class="form-control">
@@ -869,7 +1001,8 @@
 
                         <div class="form-group">
                             <label for="tx-id">ID ramki (Hex):</label>
-                            <input type="text" id="tx-id" class="form-control font-mono" placeholder="np. 1F5" value="100">
+                            <input type="text" id="tx-id" class="form-control font-mono" placeholder="np. 1F5"
+                                value="100">
                         </div>
 
                         <div class="form-group">
@@ -885,8 +1018,10 @@
                         </div>
 
                         <div class="form-group">
-                            <label for="tx-dlc">DLC (Długość danych): <span id="tx-dlc-val" style="color: var(--neon-blue)">8</span> bajtów</label>
-                            <input type="range" id="tx-dlc" min="0" max="8" value="8" style="width:100%; cursor:pointer;" oninput="updateTxDlc(this.value)">
+                            <label for="tx-dlc">DLC (Długość danych): <span id="tx-dlc-val"
+                                    style="color: var(--neon-blue)">8</span> bajtów</label>
+                            <input type="range" id="tx-dlc" min="0" max="8" value="8"
+                                style="width:100%; cursor:pointer;" oninput="updateTxDlc(this.value)">
                         </div>
 
                         <div class="form-group" id="data-bytes-group">
@@ -929,7 +1064,8 @@
                             <input type="number" id="cycle-period" class="form-control" value="500" min="10">
                         </div>
                         <div style="flex:1;">
-                            <button class="btn btn-primary" id="btn-cycle" onclick="toggleCyclicSend()" style="width:100%;">
+                            <button class="btn btn-primary" id="btn-cycle" onclick="toggleCyclicSend()"
+                                style="width:100%;">
                                 Uruchom Wysyłanie
                             </button>
                         </div>
@@ -960,7 +1096,8 @@
                         </div>
                     </div>
 
-                    <div class="form-group toggle-container" style="border-top:1px solid var(--border-color); padding-top:1.5rem;">
+                    <div class="form-group toggle-container"
+                        style="border-top:1px solid var(--border-color); padding-top:1.5rem;">
                         <div>
                             <div style="font-weight:600; margin-bottom:0.25rem;">Zapisuj ramki do pamięci flash</div>
                             <div style="font-size:0.8rem; color:var(--text-secondary)">
@@ -968,7 +1105,8 @@
                             </div>
                         </div>
                         <label class="switch">
-                            <input type="checkbox" id="logging-enabled-switch" checked onchange="toggleLoggingState(this.checked)">
+                            <input type="checkbox" id="logging-enabled-switch" checked
+                                onchange="toggleLoggingState(this.checked)">
                             <span class="slider"></span>
                         </label>
                     </div>
@@ -980,6 +1118,63 @@
                         <button class="btn btn-danger" onclick="clearLogsOnServer()" style="flex:1;">
                             Wyczyść Pamięć Logów
                         </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: LUA SCRIPT EDITOR -->
+            <div id="lua-editor" class="tab-panel">
+                <h2>Skrypty Lua 5.4 i Automatyzacja w tle</h2>
+                <p style="color:var(--text-secondary); margin-bottom:1.5rem;">
+                    Napisz skrypt w języku Lua, który zapisze się w pamięci flash ESP32 (SPIFFS) i będzie działać
+                    autonomicznie bez potrzeby otwartej przeglądarki.
+                </p>
+                <div class="card">
+                    <div class="card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>Edytor Skryptu CAN (Lua)</span>
+                        <span class="badge" id="lua-status-badge" style="color:var(--neon-green)">Sprawdzanie...</span>
+                    </div>
+
+                    <div class="form-group" style="margin-top:1rem;">
+                        <div class="code-editor-container">
+                            <pre id="lua-highlight-layer" aria-hidden="true"></pre>
+                            <textarea id="lua-code-editor" class="font-mono" spellcheck="false"
+                                placeholder="-- Wczytywanie skryptu..." oninput="updateLuaHighlight()"
+                                onscroll="syncLuaScroll()"></textarea>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-top:1rem;">
+                        <button class="btn btn-primary" onclick="saveLuaScript()" style="flex:1.5; min-width:200px;">
+                            Zapisz i Uruchom na ESP32
+                        </button>
+                        <button class="btn" onclick="loadLuaTemplate()" style="flex:1; min-width:140px;">
+                            Wczytaj Szablon
+                        </button>
+                        <button class="btn btn-danger" onclick="deleteLuaScript()" style="flex:1; min-width:140px;">
+                            Wyczyść Skrypt
+                        </button>
+                    </div>
+
+                    <div style="margin-top:1.5rem;">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                            <label style="font-size:0.85rem; color:var(--text-secondary); margin:0;">Konsola i Logi Lua
+                                Na Żywo (Terminal):</label>
+                            <button class="btn btn-sm" onclick="clearLuaConsole()"
+                                style="padding:0.2rem 0.5rem; font-size:0.75rem;">Wyczyść Konsolę</button>
+                        </div>
+                        <pre id="lua-console-output" class="font-mono"
+                            style="background:#050608; padding:0.75rem 1rem; border-radius:8px; border:1px solid var(--border-color); color:var(--neon-green); font-size:0.85rem; height:160px; overflow-y:auto; margin:0; white-space:pre-wrap; word-wrap:break-word;">[System] Konsola Lua gotowa. Oczekiwanie na zdarzenia print()...</pre>
+
+                        <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+                            <input type="text" id="lua-repl-input" class="form-control font-mono"
+                                style="background:#0a0b0d; font-size:0.85rem;"
+                                placeholder="> np. print('Witaj', millis()) lub canSend(0, 0x1A0, 1, 0xFF)"
+                                onkeydown="if(event.key==='Enter') sendLuaEval()">
+                            <button class="btn btn-primary btn-sm" onclick="sendLuaEval()"
+                                style="min-width:90px;">Wykonaj</button>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1004,7 +1199,7 @@
 
         let presets = [];
 
-        window.onload = function() {
+        window.onload = function () {
             // Load presets
             const savedPresets = localStorage.getItem('can_presets');
             if (savedPresets) {
@@ -1023,13 +1218,13 @@
             console.log(`Connecting to WebSocket at ${wsUrl}`);
             ws = new WebSocket(wsUrl);
 
-            ws.onopen = function() {
+            ws.onopen = function () {
                 console.log("WebSocket connected");
                 document.getElementById('conn-dot').className = "status-dot connected";
                 document.getElementById('conn-text').textContent = "Połączono";
             };
 
-            ws.onclose = function() {
+            ws.onclose = function () {
                 console.log("WebSocket disconnected");
                 document.getElementById('conn-dot').className = "status-dot";
                 document.getElementById('conn-text').textContent = "Brak Połączenia";
@@ -1037,7 +1232,7 @@
                 setTimeout(connectWebSocket, 3000);
             };
 
-            ws.onmessage = function(event) {
+            ws.onmessage = function (event) {
                 try {
                     const data = JSON.parse(event.data);
                     if (data.t === 'rxb') {
@@ -1051,6 +1246,8 @@
                         handleIncomingFrame(data);
                     } else if (data.t === 'sys') {
                         handleSystemStatus(data);
+                    } else if (data.t === 'lua_log') {
+                        appendLuaConsoleLog(data.msg);
                     }
                 } catch (e) {
                     console.error("Error parsing WS packet:", e);
@@ -1063,7 +1260,7 @@
             const spiffsUsedKb = Math.round(data.spiffs_used / 1024);
             const spiffsTotalKb = Math.round(data.spiffs_total / 1024);
             document.getElementById('spiffs-val').textContent = `${spiffsUsedKb} / ${spiffsTotalKb} KB`;
-            
+
             const spiffsPct = spiffsTotalKb > 0 ? Math.round((spiffsUsedKb / spiffsTotalKb) * 100) : 0;
             document.getElementById('spiffs-bar').style.width = `${spiffsPct}%`;
             document.getElementById('spiffs-percentage').textContent = `${spiffsPct}% zajęte`;
@@ -1078,7 +1275,7 @@
                     document.getElementById(`tx-${suffix}-val`).textContent = b.tx_cnt;
                     document.getElementById(`rx-err-${suffix}-val`).textContent = b.rx_err;
                     document.getElementById(`tx-err-${suffix}-val`).textContent = b.tx_err;
-                    
+
                     const badge = document.getElementById(`can-${suffix}-state`);
                     if (badge && b.twai_sta >= 0 && b.twai_sta < 4) {
                         badge.textContent = stateNames[b.twai_sta];
@@ -1101,13 +1298,38 @@
                 logBadge.style.borderColor = "var(--border-color)";
                 document.getElementById('logging-enabled-switch').checked = false;
             }
+
+            // Motor preview switch UI
+            const motorPreviewEnabled = !!data.motor_preview;
+            const motorSwitches = ['dashboard-motor-preview-switch', 'live-motor-preview-switch'];
+            motorSwitches.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.checked = motorPreviewEnabled;
+            });
+            const motorLabel = document.getElementById('live-motor-preview-label');
+            if (motorLabel) {
+                if (motorPreviewEnabled) {
+                    motorLabel.textContent = "Włączone";
+                    motorLabel.style.color = "var(--neon-green)";
+                } else {
+                    motorLabel.textContent = "Wyłączone";
+                    motorLabel.style.color = "var(--text-secondary)";
+                }
+            }
+
+            // Lua Engine Badge UI
+            const luaBadge = document.getElementById('lua-status-badge');
+            if (luaBadge) {
+                luaBadge.textContent = data.lua_status || (data.lua_enabled ? "Aktywny" : "Wyłączony");
+                luaBadge.style.color = data.lua_enabled ? "var(--neon-green)" : "var(--neon-amber)";
+            }
         }
 
         function handleIncomingFrame(frame) {
             // Formatted timestamp
             const ts = frame.ts;
             const hexId = '0x' + frame.id.toString(16).toUpperCase();
-            
+
             // Format data bytes
             let hexStr = "";
             let byteArr = frame.d;
@@ -1148,7 +1370,7 @@
 
         function renderLiveTable() {
             const tbody = document.getElementById('live-tbody');
-            
+
             // Filter configuration
             const filterBus = document.getElementById('filter-bus').value;
             const includeVal = document.getElementById('filter-id-include').value.trim();
@@ -1202,7 +1424,7 @@
         function updateAnalyzer(frame) {
             const now = Date.now();
             const key = `${frame.bus}-${frame.id}`;
-            
+
             if (!analyzerData[key]) {
                 analyzerData[key] = {
                     bus: frame.bus,
@@ -1223,7 +1445,7 @@
 
             const entry = analyzerData[key];
             entry.count++;
-            
+
             // Period calculation
             if (entry.count > 1) {
                 const diff = frame.ts - entry.lastFrameTs;
@@ -1244,7 +1466,7 @@
                     if (newVal !== oldVal) {
                         entry.lastByteValues[i] = oldVal;
                         entry.data[i] = newVal;
-                        
+
                         if (entry.count > 1) {
                             // Mark when byte changed and its direction
                             if (newVal > oldVal) {
@@ -1280,7 +1502,7 @@
 
             tbody.innerHTML = sortedKeys.map(key => {
                 const entry = analyzerData[key];
-                
+
                 let flagBadges = "";
                 if (entry.ext) flagBadges += `<span class="badge badge-ext">EXT</span> `;
                 if (entry.rtr) flagBadges += `<span class="badge badge-rtr">RTR</span>`;
@@ -1300,14 +1522,14 @@
                     for (let i = 0; i < 8; i++) {
                         if (i < entry.dlc) {
                             const valStr = entry.data[i].toString(16).toUpperCase().padStart(2, '0');
-                            
+
                             // Check highlight classes
                             let highlightClass = "";
                             const changeInfo = entry.changedBytes[i];
                             if (changeInfo && (now - changeInfo.time < 500)) {
                                 highlightClass = changeInfo.dir === 'up' ? 'changed-up' : 'changed-down';
                             }
-                            
+
                             hexBytesHtml += `<span class="hex-byte ${highlightClass}">${valStr}</span>`;
                         } else {
                             hexBytesHtml += `<span class="hex-byte" style="opacity: 0.15;">--</span>`;
@@ -1383,9 +1605,9 @@
             activeTab = tabId;
             document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
             document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
-            
+
             document.getElementById(tabId).classList.add('active');
-            
+
             // Find nav button
             const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
             const matchedBtn = navButtons.find(b => b.textContent.trim().toLowerCase().includes(
@@ -1418,15 +1640,15 @@
         function setupInputNavigation() {
             for (let i = 0; i < 8; i++) {
                 const input = document.getElementById(`db${i}`);
-                input.addEventListener('input', function() {
+                input.addEventListener('input', function () {
                     this.value = this.value.replace(/[^0-9a-fA-F]/g, '');
                     if (this.value.length === 2 && i < 7) {
-                        document.getElementById(`db${i+1}`).focus();
+                        document.getElementById(`db${i + 1}`).focus();
                     }
                 });
-                input.addEventListener('keydown', function(e) {
+                input.addEventListener('keydown', function (e) {
                     if (e.key === 'Backspace' && this.value.length === 0 && i > 0) {
-                        const prev = document.getElementById(`db${i-1}`);
+                        const prev = document.getElementById(`db${i - 1}`);
                         prev.focus();
                     }
                 });
@@ -1444,7 +1666,7 @@
             const ext = document.getElementById('tx-ext').checked;
             const rtr = document.getElementById('tx-rtr').checked;
             const dlc = parseInt(document.getElementById('tx-dlc').value);
-            
+
             const id = parseHexOrDec(idStr);
             if (isNaN(id)) {
                 alert("Nieprawidłowy identyfikator CAN (ID)!");
@@ -1492,11 +1714,11 @@
                 isCyclicSending = true;
                 document.getElementById('btn-cycle').textContent = "Zatrzymaj";
                 document.getElementById('btn-cycle').className = "btn btn-danger";
-                
+
                 const bus = parseInt(document.getElementById('tx-bus').value);
                 const busLabel = bus === 1 ? "Motor" : "Comfort";
                 const idStr = document.getElementById('tx-id').value;
-                document.getElementById('cycle-status-text').textContent = 
+                document.getElementById('cycle-status-text').textContent =
                     `Wysyłanie ramki 0x${parseHexOrDec(idStr).toString(16).toUpperCase()} co ${period} ms na szynę ${busLabel}...`;
             }
         }
@@ -1513,7 +1735,7 @@
                 const dataStr = p.data.slice(0, p.dlc).join(' ');
                 const flagsStr = [p.ext ? "EXT" : "", p.rtr ? "RTR" : ""].filter(x => x).join('|') || "STD";
                 const busLabel = p.bus === 1 ? "Motor" : "Comfort";
-                
+
                 return `<div class="preset-item">
                     <div class="preset-info">
                         <span class="preset-name">${p.label}</span>
@@ -1607,6 +1829,179 @@
             }));
             console.log("Sent config payload. Logging:", enabled);
         }
+
+        function toggleMotorPreviewState(enabled) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Brak połączenia!");
+                return;
+            }
+            ws.send(JSON.stringify({
+                t: "cfg",
+                motor_preview: enabled ? 1 : 0
+            }));
+            console.log("Sent config payload. Motor preview:", enabled);
+        }
+
+        // Lua Syntax Highlighting Engine
+        function highlightLuaCode(code) {
+            if (!code) return '';
+            const escaped = code
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            const tokenRegex = /(--[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b(?:onFrame|onTick|canSend|millis|delay|print|tostring|tonumber|type|math|table|string|pairs|ipairs)\b)|(==|~=|<=|>=|\.\.|[+\-*\/%=#<>])/g;
+
+            return escaped.replace(tokenRegex, (match, comment, string, number, keyword, builtin, op) => {
+                if (comment) return `<span style="color:#64748b; font-style:italic;">${comment}</span>`;
+                if (string) return `<span style="color:#ce9178;">${string}</span>`;
+                if (number) return `<span style="color:#b5cea8;">${number}</span>`;
+                if (keyword) return `<span style="color:#c586c0; font-weight:bold;">${keyword}</span>`;
+                if (builtin) return `<span style="color:#4ec9b0; font-weight:bold;">${builtin}</span>`;
+                if (op) return `<span style="color:#569cd6;">${op}</span>`;
+                return match;
+            });
+        }
+
+        function updateLuaHighlight() {
+            const textarea = document.getElementById('lua-code-editor');
+            const pre = document.getElementById('lua-highlight-layer');
+            if (textarea && pre) {
+                pre.innerHTML = highlightLuaCode(textarea.value) + '\n';
+                syncLuaScroll();
+            }
+        }
+
+        function syncLuaScroll() {
+            const textarea = document.getElementById('lua-code-editor');
+            const pre = document.getElementById('lua-highlight-layer');
+            if (textarea && pre) {
+                pre.scrollTop = textarea.scrollTop;
+                pre.scrollLeft = textarea.scrollLeft;
+            }
+        }
+
+        // Lua Console & REPL Functions
+        function appendLuaConsoleLog(msg) {
+            const consoleOut = document.getElementById('lua-console-output');
+            if (consoleOut) {
+                const ts = new Date().toLocaleTimeString();
+                consoleOut.textContent += `\n[${ts}] ${msg}`;
+                consoleOut.scrollTop = consoleOut.scrollHeight;
+            }
+        }
+
+        function clearLuaConsole() {
+            const consoleOut = document.getElementById('lua-console-output');
+            if (consoleOut) {
+                consoleOut.textContent = "[System] Konsola wyczyszczona.";
+            }
+        }
+
+        function sendLuaEval() {
+            const input = document.getElementById('lua-repl-input');
+            const code = input.value.trim();
+            if (!code) return;
+
+            fetch('/api/eval', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: code
+            })
+                .then(r => r.json())
+                .then(res => {
+                    input.value = '';
+                })
+                .catch(e => {
+                    appendLuaConsoleLog(`[Błąd Połączenia] ${e.message}`);
+                });
+        }
+
+        // Lua Script Editor Functions
+        function fetchLuaScript() {
+            fetch('/api/script')
+                .then(r => r.text())
+                .then(code => {
+                    document.getElementById('lua-code-editor').value = code;
+                    updateLuaHighlight();
+                })
+                .catch(e => console.error("Error fetching Lua script:", e));
+        }
+
+        function saveLuaScript() {
+            const code = document.getElementById('lua-code-editor').value;
+            const consoleOut = document.getElementById('lua-console-output');
+            consoleOut.textContent = "Zapisywanie i wykonanie na ESP32...";
+
+            fetch('/api/script', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: code
+            })
+                .then(r => r.json())
+                .then(res => {
+                    consoleOut.textContent = `Wynik: ${res.msg || res.status}`;
+                    alert("Skrypt został zapisany w pamięci SPIFFS i aktywowany na ESP32!");
+                })
+                .catch(e => {
+                    consoleOut.textContent = `Błąd: ${e.message}`;
+                    alert("Błąd podczas zapisywania skryptu!");
+                });
+        }
+
+        function deleteLuaScript() {
+            if (!confirm("Czy na pewno chcesz usunąć skrypt z pamięci SPIFFS?")) return;
+            const consoleOut = document.getElementById('lua-console-output');
+
+            fetch('/api/script', { method: 'DELETE' })
+                .then(r => r.json())
+                .then(res => {
+                    consoleOut.textContent = "Skrypt został usunięty z pamięci SPIFFS.";
+                    fetchLuaScript();
+                })
+                .catch(e => console.error("Error deleting script:", e));
+        }
+
+        function loadLuaTemplate() {
+            const template = `-- Szablon Skryptu CAN Gateway (Automatyzacja w tle na ESP32 w Lua 5.4)
+
+-- 1. Funkcja wywoływana automatycznie dla każdej przychodzącej ramki CAN:
+function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)
+    if bus == 0 and id == 0x1A0 and (d0 & 0x0F) > 5 then
+        -- canSend(1, 0x200, 2, 0xFF, 0x01, 0, 0, 0, 0, 0, 0)
+    end
+end
+
+-- 2. Funkcja wywoływana cyklicznie w tle co 50ms (Autonomiczny Timer):
+local last_hb = 0
+function onTick(ms)
+    if ms - last_hb >= 1000 then
+        last_hb = ms
+        print("Heartbeat Uptime (ms):", ms)
+    end
+end`;
+            document.getElementById('lua-code-editor').value = template;
+            updateLuaHighlight();
+        }
+
+        // Fetch initial script on load & setup Tab key handling
+        window.addEventListener('DOMContentLoaded', () => {
+            const editor = document.getElementById('lua-code-editor');
+            if (editor) {
+                editor.addEventListener('keydown', function (e) {
+                    if (e.key === 'Tab') {
+                        e.preventDefault();
+                        const start = this.selectionStart;
+                        const end = this.selectionEnd;
+                        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+                        this.selectionStart = this.selectionEnd = start + 4;
+                        updateLuaHighlight();
+                    }
+                });
+            }
+            fetchLuaScript();
+        });
     </script>
 </body>
+
 </html>

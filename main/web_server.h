@@ -1,6 +1,5 @@
 #pragma once
-
-#include "esp_http_server.h"
+#include "common_defs.h"
 
 httpd_handle_t start_webserver(void);
 void broadcast_to_ws(const char *json_str);

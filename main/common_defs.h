@@ -25,15 +25,12 @@ extern const char *TAG;
 
 // Pin Definitions
 #define TX_PIN_COMFORT GPIO_NUM_21
-#define RX_PIN_COMFORT GPIO_NUM_3
-#define TX_PIN_MOTOR GPIO_NUM_22
-#define RX_PIN_MOTOR GPIO_NUM_23
+#define RX_PIN_COMFORT GPIO_NUM_14
 #define TX_PIN_MOTOR GPIO_NUM_22
 #define RX_PIN_MOTOR GPIO_NUM_23
 
 // Wi-Fi Config
 #define WIFI_SSID "DylizanRozpusty_CAN"
-#define WIFI_PASS "TomekToPrzeChuj"
 #define WIFI_PASS "TomekToPrzeChuj"
 
 // Log Config
@@ -50,22 +47,9 @@ typedef struct {
   bool extd;
   bool rtr;
   uint8_t data[8];
-  uint8_t bus; // 0 = Comfort, 1 = Motor
-  uint32_t timestamp_ms;
-  uint32_t id;
-  uint8_t dlc;
-  bool extd;
-  bool rtr;
-  uint8_t data[8];
 } log_message_t;
 
 typedef struct {
-  uint8_t bus; // 0 = Comfort, 1 = Motor
-  uint32_t id;
-  uint8_t dlc;
-  bool extd;
-  bool rtr;
-  uint8_t data[8];
   uint8_t bus; // 0 = Comfort, 1 = Motor
   uint32_t id;
   uint8_t dlc;
@@ -76,10 +60,9 @@ typedef struct {
 
 typedef struct {
   char *payload;
-  char *payload;
 } ws_broadcast_ctx_t;
 
-// Queue Handles
+// Queue & Mutex Handles
 extern QueueHandle_t rx_queue;
 extern QueueHandle_t log_queue;
 extern SemaphoreHandle_t log_file_mutex;
@@ -91,7 +74,7 @@ extern twai_node_handle_t node_motor;
 // Web Server Handle
 extern httpd_handle_t server;
 
-// Packet Counters
+// Packet & Error Counters
 extern uint32_t rx_count_comfort;
 extern uint32_t tx_count_comfort;
 extern uint32_t rx_err_comfort;
@@ -102,9 +85,11 @@ extern uint32_t tx_count_motor;
 extern uint32_t rx_err_motor;
 extern uint32_t tx_err_motor;
 
+// System Configuration Flags
 extern bool logging_enabled;
+extern bool motor_preview_enabled;
 
-// Batch buffer config
+// WebSocket Batching Configuration
 #define WS_BATCH_SIZE 50
 extern rx_message_t ws_batch_buffer[WS_BATCH_SIZE];
 extern int ws_batch_count;
