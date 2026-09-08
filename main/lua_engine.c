@@ -15,6 +15,19 @@ char lua_last_status[256] = "Brak zainstalowanego skryptu";
 static lua_State *L = NULL;
 static SemaphoreHandle_t lua_vm_mutex = NULL;
 static uint32_t last_ws_log_time = 0;
+#define MAX_SPAM_SLOTS 16
+
+typedef struct {
+  bool active;
+  uint8_t bus;
+  uint32_t id;
+  uint8_t dlc;
+  uint8_t data[8];
+  uint32_t period_ms;
+  uint32_t last_sent_ms;
+} can_spam_slot_t;
+
+static can_spam_slot_t spam_slots[MAX_SPAM_SLOTS];
 
 // Default Lua script template
 static const char *DEFAULT_LUA_TEMPLATE =
@@ -86,6 +99,78 @@ static int lua_set_debug(lua_State *ls) {
   return 0;
 }
 
+static int lua_start_spam(lua_State *ls) {
+  int nargs = lua_gettop(ls);
+  if (nargs < 4)
+    return 0;
+
+  uint8_t bus = (uint8_t)luaL_checkinteger(ls, 1);
+  uint32_t id = (uint32_t)luaL_checkinteger(ls, 2);
+  uint8_t dlc = (uint8_t)luaL_checkinteger(ls, 3);
+  uint32_t period_ms = (uint32_t)luaL_checkinteger(ls, 4);
+  if (period_ms < 10) period_ms = 10;
+
+  uint8_t data[8] = {0};
+  for (int i = 0; i < dlc && i < 8 && (5 + i) <= nargs; i++) {
+    data[i] = (uint8_t)luaL_checkinteger(ls, 5 + i);
+  }
+
+  int target_slot = -1;
+  for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
+    if (spam_slots[i].active && spam_slots[i].bus == bus && spam_slots[i].id == id) {
+      target_slot = i;
+      break;
+    }
+  }
+  if (target_slot == -1) {
+    for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
+      if (!spam_slots[i].active) {
+        target_slot = i;
+        break;
+      }
+    }
+  }
+
+  if (target_slot != -1) {
+    spam_slots[target_slot].bus = bus;
+    spam_slots[target_slot].id = id;
+    spam_slots[target_slot].dlc = dlc;
+    memcpy(spam_slots[target_slot].data, data, 8);
+    spam_slots[target_slot].period_ms = period_ms;
+    spam_slots[target_slot].last_sent_ms = 0;
+    spam_slots[target_slot].active = true;
+    if (lua_debug_logging) {
+      ESP_LOGI(TAG, "[Lua API] startSpam -> Bus %d | ID: 0x%" PRIx32 " | Period: %" PRIu32 "ms", bus, id, period_ms);
+    }
+  } else {
+    ESP_LOGW(TAG, "[Lua API] startSpam -> No free slots available!");
+  }
+  return 0;
+}
+
+static int lua_stop_spam(lua_State *ls) {
+  int nargs = lua_gettop(ls);
+  if (nargs >= 1) {
+    uint32_t id = (uint32_t)luaL_checkinteger(ls, 1);
+    for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
+      if (spam_slots[i].active && spam_slots[i].id == id) {
+        spam_slots[i].active = false;
+        if (lua_debug_logging) {
+          ESP_LOGI(TAG, "[Lua API] stopSpam -> Stopped ID: 0x%" PRIx32, id);
+        }
+      }
+    }
+  } else {
+    for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
+      spam_slots[i].active = false;
+    }
+    if (lua_debug_logging) {
+      ESP_LOGI(TAG, "[Lua API] stopSpam -> Stopped ALL active spams");
+    }
+  }
+  return 0;
+}
+
 static int lua_print(lua_State *ls) {
   if (!lua_debug_logging) {
     return 0; // Skip all string formatting, logging, and WebSocket broadcasts when debug is OFF
@@ -123,6 +208,9 @@ static int lua_print(lua_State *ls) {
 }
 
 static void setup_lua_vm(void) {
+  for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
+    spam_slots[i].active = false;
+  }
   if (L) {
     lua_close(L);
     L = NULL;
@@ -135,15 +223,36 @@ static void setup_lua_vm(void) {
     lua_register(L, "millis", lua_millis);
     lua_register(L, "delay", lua_delay);
     lua_register(L, "setDebug", lua_set_debug);
+    lua_register(L, "startSpam", lua_start_spam);
+    lua_register(L, "stopSpam", lua_stop_spam);
   }
 }
 
 static void lua_tick_task(void *pvParameters) {
   while (1) {
-    vTaskDelay(pdMS_TO_TICKS(50));
-    if (lua_engine_enabled && L) {
-      uint32_t ms = xTaskGetTickCount() * portTICK_PERIOD_MS;
-      process_lua_tick(ms);
+    vTaskDelay(pdMS_TO_TICKS(10));
+    uint32_t ms = xTaskGetTickCount() * portTICK_PERIOD_MS;
+
+    // Direct C-native high-speed CAN spam processing
+    for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
+      if (spam_slots[i].active) {
+        if (ms - spam_slots[i].last_sent_ms >= spam_slots[i].period_ms) {
+          spam_slots[i].last_sent_ms = ms;
+          twai_node_handle_t target_handle = (spam_slots[i].bus == 1) ? node_motor : node_comfort;
+          if (target_handle) {
+            transmit_can_frame(target_handle, spam_slots[i].id, spam_slots[i].dlc, false, false, spam_slots[i].data);
+          }
+        }
+      }
+    }
+
+    // Run Lua onTick(ms) every 50ms
+    static uint32_t last_ontick_ms = 0;
+    if (ms - last_ontick_ms >= 50) {
+      last_ontick_ms = ms;
+      if (lua_engine_enabled && L) {
+        process_lua_tick(ms);
+      }
     }
   }
 }

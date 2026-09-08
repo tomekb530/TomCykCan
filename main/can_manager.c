@@ -199,8 +199,9 @@ void twai_rx_task(void *pvParameters) {
                 xQueueSend(log_queue, &log_msg, 0);
             }
 
-            // Stream to WS batch buffer if allowed
-            if (msg.bus != 1 || motor_preview_enabled) {
+            // Stream to WS batch buffer if preview allowed for respective bus
+            bool allow_preview = (msg.bus == 0 && comfort_preview_enabled) || (msg.bus == 1 && motor_preview_enabled);
+            if (allow_preview) {
                 if (ws_batch_count < WS_BATCH_SIZE) {
                     ws_batch_buffer[ws_batch_count++] = msg;
                 }

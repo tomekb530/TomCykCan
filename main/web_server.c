@@ -303,6 +303,11 @@ static esp_err_t ws_handler(httpd_req_t *req) {
           logging_enabled = logging_item->valueint ? true : false;
           ESP_LOGI(TAG, "[CFG] SPIFFS Logging state changed to: %s", logging_enabled ? "ENABLED" : "DISABLED");
         }
+        cJSON *comfort_preview_item = cJSON_GetObjectItem(root, "comfort_preview");
+        if (comfort_preview_item) {
+          comfort_preview_enabled = comfort_preview_item->valueint ? true : false;
+          ESP_LOGI(TAG, "[CFG] Comfort CAN Preview state changed to: %s", comfort_preview_enabled ? "ENABLED" : "DISABLED");
+        }
         cJSON *motor_preview_item = cJSON_GetObjectItem(root, "motor_preview");
         if (motor_preview_item) {
           motor_preview_enabled = motor_preview_item->valueint ? true : false;
@@ -389,7 +394,7 @@ void status_timer_task(void *pvParameters) {
       char status_payload[768];
       snprintf(status_payload, sizeof(status_payload),
                "{\"t\":\"sys\",\"wifi\":1,\"spiffs_used\":%u,\"spiffs_total\":%"
-               "u,\"logging\":%d,\"motor_preview\":%d,\"lua_enabled\":%d,\"lua_status\":\"%s\","
+               "u,\"logging\":%d,\"comfort_preview\":%d,\"motor_preview\":%d,\"lua_enabled\":%d,\"lua_status\":\"%s\","
                "\"buses\":["
                "{\"id\":0,\"tx_cnt\":%lu,\"rx_cnt\":%lu,\"tx_err\":%lu,\"rx_"
                "err\":%lu,\"twai_sta\":%d},"
@@ -397,7 +402,8 @@ void status_timer_task(void *pvParameters) {
                "err\":%lu,\"twai_sta\":%d}"
                "]}",
                (unsigned int)spiffs_used, (unsigned int)spiffs_total,
-               logging_enabled ? 1 : 0, motor_preview_enabled ? 1 : 0,
+               logging_enabled ? 1 : 0, comfort_preview_enabled ? 1 : 0,
+               motor_preview_enabled ? 1 : 0,
                lua_engine_enabled ? 1 : 0, lua_last_status,
                (unsigned long)tx_count_comfort,
                (unsigned long)rx_count_comfort, (unsigned long)tx_err_comfort,

@@ -806,6 +806,19 @@
                             <div>Błędy TX: <span class="font-mono" id="tx-err-comfort-val"
                                     style="color:var(--text-secondary)">0</span></div>
                         </div>
+                        <div class="toggle-container"
+                            style="border-top: 1px solid var(--border-color); margin-top: 0.75rem; padding-top: 0.75rem;">
+                            <div>
+                                <div style="font-weight:600; font-size:0.85rem;">Przesyłanie do podglądu</div>
+                                <div style="font-size:0.75rem; color:var(--text-muted)">Włącza/wyłącza ramki w
+                                    podglądzie</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="dashboard-comfort-preview-switch" checked
+                                    onchange="toggleComfortPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
                     </div>
 
                     <div class="card">
@@ -900,6 +913,19 @@
                         <label for="filter-id-exclude">Wyklucz ID (np. 540):</label>
                         <input type="text" id="filter-id-exclude" class="form-control"
                             placeholder="Wyklucz ID rozdzielając przecinkami" oninput="applyFilters()">
+                    </div>
+                    <div class="filter-item" style="flex: 1.5; min-width: 160px;">
+                        <label>Ramki CAN Comfort:</label>
+                        <div class="toggle-container"
+                            style="padding: 0.45rem 0; justify-content: flex-start; gap: 0.5rem;">
+                            <label class="switch">
+                                <input type="checkbox" id="live-comfort-preview-switch" checked
+                                    onchange="toggleComfortPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                            <span id="live-comfort-preview-label"
+                                style="font-size:0.85rem; color:var(--neon-green)">Włączone</span>
+                        </div>
                     </div>
                     <div class="filter-item" style="flex: 1.5; min-width: 160px;">
                         <label>Ramki CAN Motor:</label>
@@ -1297,6 +1323,24 @@
                 logBadge.style.color = "var(--text-secondary)";
                 logBadge.style.borderColor = "var(--border-color)";
                 document.getElementById('logging-enabled-switch').checked = false;
+            }
+
+            // Comfort preview switch UI
+            const comfortPreviewEnabled = (data.comfort_preview !== undefined) ? !!data.comfort_preview : true;
+            const comfortSwitches = ['dashboard-comfort-preview-switch', 'live-comfort-preview-switch'];
+            comfortSwitches.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.checked = comfortPreviewEnabled;
+            });
+            const comfortLabel = document.getElementById('live-comfort-preview-label');
+            if (comfortLabel) {
+                if (comfortPreviewEnabled) {
+                    comfortLabel.textContent = "Włączone";
+                    comfortLabel.style.color = "var(--neon-green)";
+                } else {
+                    comfortLabel.textContent = "Wyłączone";
+                    comfortLabel.style.color = "var(--text-secondary)";
+                }
             }
 
             // Motor preview switch UI
@@ -1828,6 +1872,18 @@
                 logging: enabled ? 1 : 0
             }));
             console.log("Sent config payload. Logging:", enabled);
+        }
+
+        function toggleComfortPreviewState(enabled) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Brak połączenia!");
+                return;
+            }
+            ws.send(JSON.stringify({
+                t: "cfg",
+                comfort_preview: enabled ? 1 : 0
+            }));
+            console.log("Sent config payload. Comfort preview:", enabled);
         }
 
         function toggleMotorPreviewState(enabled) {

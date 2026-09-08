@@ -87,6 +87,7 @@ extern uint32_t tx_err_motor;
 
 // System Configuration Flags
 extern bool logging_enabled;
+extern bool comfort_preview_enabled;
 extern bool motor_preview_enabled;
 
 // WebSocket Batching Configuration

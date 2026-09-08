@@ -14,6 +14,7 @@ SemaphoreHandle_t log_file_mutex = NULL;
 httpd_handle_t server = NULL;
 
 bool logging_enabled = false;
+bool comfort_preview_enabled = false;
 bool motor_preview_enabled = false;
 
 void app_main(void) {
@@ -24,9 +25,13 @@ void app_main(void) {
   esp_log_level_set("pp", ESP_LOG_WARN);
   esp_log_level_set("phy_init", ESP_LOG_WARN);
   esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
+  esp_log_level_set("httpd_txrx", ESP_LOG_NONE);
+  esp_log_level_set("httpd_ws", ESP_LOG_NONE);
+  esp_log_level_set("httpd", ESP_LOG_NONE);
 
   esp_err_t ret = nvs_flash_init();
-  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES ||
+      ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
     ESP_ERROR_CHECK(nvs_flash_erase());
     ret = nvs_flash_init();
   }
@@ -55,9 +60,11 @@ void app_main(void) {
   init_can_buses();
 
   // Create FreeRTOS tasks
-  xTaskCreatePinnedToCore(twai_rx_task, "twai_rx_task", 12288, NULL, 10, NULL, 0);
+  xTaskCreatePinnedToCore(twai_rx_task, "twai_rx_task", 12288, NULL, 10, NULL,
+                          0);
   xTaskCreatePinnedToCore(logging_task, "logging_task", 4096, NULL, 5, NULL, 0);
-  xTaskCreatePinnedToCore(status_timer_task, "status_timer_task", 4096, NULL, 4, NULL, 0);
+  xTaskCreatePinnedToCore(status_timer_task, "status_timer_task", 4096, NULL, 4,
+                          NULL, 0);
 
   // Start HTTP Web Server
   server = start_webserver();
