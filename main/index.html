@@ -1906,7 +1906,7 @@
                 .replace(/</g, '&lt;')
                 .replace(/>/g, '&gt;');
 
-            const tokenRegex = /(--[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b(?:onFrame|onTick|canSend|millis|delay|print|tostring|tonumber|type|math|table|string|pairs|ipairs)\b)|(==|~=|<=|>=|\.\.|[+\-*\/%=#<>])/g;
+            const tokenRegex = /(--[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|millis|delay|print|tostring|tonumber|type|math|table|string|pairs|ipairs)\b)|(==|~=|<=|>=|\.\.|[+\-*\/%=#<>])/g;
 
             return escaped.replace(tokenRegex, (match, comment, string, number, keyword, builtin, op) => {
                 if (comment) return `<span style="color:#64748b; font-style:italic;">${comment}</span>`;
