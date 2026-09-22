@@ -1,12 +1,13 @@
-#include "common_defs.h"
 #include "can_manager.h"
+#include "common_defs.h"
+#include "lua_engine.h"
 #include "web_server.h"
 
-// Define Global Handles
+// Global Handles
 twai_node_handle_t node_comfort = NULL;
 twai_node_handle_t node_motor = NULL;
 
-// Define Global Stats
+// Global Stats Counters
 uint32_t rx_count_comfort = 0;
 uint32_t tx_count_comfort = 0;
 uint32_t rx_err_comfort = 0;
@@ -17,7 +18,7 @@ uint32_t tx_count_motor = 0;
 uint32_t rx_err_motor = 0;
 uint32_t tx_err_motor = 0;
 
-// Define Batch variables
+// WS Batching State
 rx_message_t ws_batch_buffer[WS_BATCH_SIZE];
 int ws_batch_count = 0;
 uint32_t last_ws_flush_time = 0;
@@ -52,16 +53,20 @@ static bool on_rx_done(twai_node_handle_t handle, const twai_rx_done_event_data_
 }
 
 static bool on_state_change(twai_node_handle_t handle, const twai_state_change_event_data_t *edata, void *user_ctx) {
+    const char *bus_name = (handle == node_motor) ? "MOTOR" : "COMFORT";
+    const char *state_names[] = {"ERROR_ACTIVE", "ERROR_WARNING", "ERROR_PASSIVE", "BUS_OFF"};
+    const char *state_str = (edata->new_sta >= 0 && edata->new_sta < 4) ? state_names[edata->new_sta] : "UNKNOWN";
+    
+    ESP_EARLY_LOGW(TAG, "[CAN %s] State changed: %s", bus_name, state_str);
     if (edata->new_sta == TWAI_ERROR_BUS_OFF) {
-        const char *bus_name = (handle == node_motor) ? "MOTOR" : "COMFORT";
-        ESP_EARLY_LOGW(TAG, "%s Bus-Off detected! Initiating recovery...", bus_name);
+        ESP_EARLY_LOGW(TAG, "[CAN %s] Bus-Off detected! Initiating automatic recovery...", bus_name);
         twai_node_recover(handle);
     }
     return false;
 }
 
 void init_can_buses(void) {
-    // TWAI CAN Driver 1 configuration (Comfort CAN - 100 kbps)
+    // TWAI CAN Driver 1: Comfort CAN (100 kbps)
     twai_onchip_node_config_t node_config_comfort = {
         .io_cfg = {
             .tx = TX_PIN_COMFORT,
@@ -75,10 +80,10 @@ void init_can_buses(void) {
 
     if (twai_new_node_onchip(&node_config_comfort, &node_comfort) != ESP_OK) {
         ESP_LOGE(TAG, "Failed to install TWAI Comfort node on-chip.");
-        return;
+        node_comfort = NULL;
     }
 
-    // TWAI CAN Driver 2 configuration (Motor CAN - 500 kbps)
+    // TWAI CAN Driver 2: Motor CAN (500 kbps)
     twai_onchip_node_config_t node_config_motor = {
         .io_cfg = {
             .tx = TX_PIN_MOTOR,
@@ -91,8 +96,8 @@ void init_can_buses(void) {
     };
 
     if (twai_new_node_onchip(&node_config_motor, &node_motor) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to install TWAI Motor node on-chip.");
-        return;
+        ESP_LOGW(TAG, "Failed to install TWAI Motor node on-chip.");
+        node_motor = NULL;
     }
 
     twai_event_callbacks_t callbacks = {
@@ -100,18 +105,25 @@ void init_can_buses(void) {
         .on_state_change = on_state_change,
     };
 
-    if (twai_node_register_event_callbacks(node_comfort, &callbacks, NULL) != ESP_OK ||
-        twai_node_register_event_callbacks(node_motor, &callbacks, NULL) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to register TWAI event callbacks");
-        return;
+    if (node_comfort) {
+        if (twai_node_register_event_callbacks(node_comfort, &callbacks, NULL) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to register TWAI Comfort event callbacks");
+        } else if (twai_node_enable(node_comfort) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to enable TWAI Comfort node");
+        } else {
+            ESP_LOGI(TAG, "TWAI Comfort Node Enabled (100kbps, TX=%d, RX=%d)", TX_PIN_COMFORT, RX_PIN_COMFORT);
+        }
     }
 
-    if (twai_node_enable(node_comfort) != ESP_OK || twai_node_enable(node_motor) != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to enable TWAI nodes");
-        return;
+    if (node_motor) {
+        if (twai_node_register_event_callbacks(node_motor, &callbacks, NULL) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to register TWAI Motor event callbacks");
+        } else if (twai_node_enable(node_motor) != ESP_OK) {
+            ESP_LOGE(TAG, "Failed to enable TWAI Motor node");
+        } else {
+            ESP_LOGI(TAG, "TWAI Motor Node Enabled (500kbps, TX=%d, RX=%d)", TX_PIN_MOTOR, RX_PIN_MOTOR);
+        }
     }
-    ESP_LOGI(TAG, "TWAI Nodes Enabled. Comfort=100kbps (TX=%d, RX=%d), Motor=500kbps (TX=%d, RX=%d)", 
-             TX_PIN_COMFORT, RX_PIN_COMFORT, TX_PIN_MOTOR, RX_PIN_MOTOR);
 }
 
 esp_err_t transmit_can_frame(twai_node_handle_t handle, uint32_t id, uint8_t dlc, bool extd, bool rtr, const uint8_t *data) {
@@ -135,7 +147,7 @@ esp_err_t transmit_can_frame(twai_node_handle_t handle, uint32_t id, uint8_t dlc
 void flush_ws_batch(void) {
     if (ws_batch_count == 0) return;
 
-    static char ws_batch_payload[3072];
+    static char ws_batch_payload[5120];
     int len = snprintf(ws_batch_payload, sizeof(ws_batch_payload), "{\"t\":\"rxb\",\"f\":[");
     
     for (int i = 0; i < ws_batch_count; i++) {
@@ -170,7 +182,10 @@ void twai_rx_task(void *pvParameters) {
         if (xQueueReceive(rx_queue, &msg, pdMS_TO_TICKS(10)) == pdTRUE) {
             if (msg.bus == 1) rx_count_motor++; else rx_count_comfort++;
 
-            // Log to queue
+            // Autonomous background Lua 5.4 Engine automation hook
+            process_can_frame_in_lua(msg.bus, msg.id, msg.dlc, msg.extd, msg.rtr, msg.data);
+
+            // Push to log queue if logging enabled
             if (logging_enabled) {
                 log_message_t log_msg = {
                     .bus = msg.bus,
@@ -181,23 +196,27 @@ void twai_rx_task(void *pvParameters) {
                     .rtr = msg.rtr,
                 };
                 memcpy(log_msg.data, msg.data, 8);
-                xQueueSend(log_queue, &log_msg, 0); // Non-blocking push
+                xQueueSend(log_queue, &log_msg, 0);
             }
 
-            // Add to WS batch
-            if (ws_batch_count < WS_BATCH_SIZE) {
-                ws_batch_buffer[ws_batch_count++] = msg;
-            } else {
-                ESP_LOGE(TAG, "WS batch buffer overflow. Message discarded.");
+            // Stream to WS batch buffer if preview allowed for respective bus
+            bool allow_preview = (msg.bus == 0 && comfort_preview_enabled) || (msg.bus == 1 && motor_preview_enabled);
+            if (allow_preview) {
+                if (ws_batch_count < WS_BATCH_SIZE) {
+                    ws_batch_buffer[ws_batch_count++] = msg;
+                }
             }
-            if (ws_batch_count >= WS_BATCH_SIZE) {
+
+            // Flush WS batch if full and at least 100 ms elapsed
+            uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
+            if (ws_batch_count >= WS_BATCH_SIZE && (now - last_ws_flush_time >= 100)) {
                 flush_ws_batch();
             }
         }
 
         // Periodic flush check
         uint32_t now = xTaskGetTickCount() * portTICK_PERIOD_MS;
-        if (ws_batch_count > 0 && (now - last_ws_flush_time >= 50)) {
+        if (ws_batch_count > 0 && (now - last_ws_flush_time >= 100)) {
             flush_ws_batch();
         }
     }

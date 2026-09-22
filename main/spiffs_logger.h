@@ -1,7 +1,7 @@
 #pragma once
-
-void init_spiffs(void);
-void flush_log_buffer(void);
-void logging_task(void *pvParameters);
+#include "common_defs.h"
 
 extern bool spiffs_initialized;
+
+void init_spiffs(void);
+void logging_task(void *pvParameters);

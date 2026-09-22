@@ -9,13 +9,24 @@ dependencies:
       registry_url: https://components.espressif.com/
       type: service
     version: 1.7.19~2
+  espressif/lua:
+    component_hash: 1eab31ab7200f78a0cb6e1633532abd012a167d504e8d8fc993909c52ce4fb88
+    dependencies:
+    - name: idf
+      require: private
+      version: '>=5.0'
+    source:
+      registry_url: https://components.espressif.com/
+      type: service
+    version: 5.5.0
   idf:
     source:
       type: idf
     version: 6.0.2
 direct_dependencies:
 - espressif/cjson
+- espressif/lua
 - idf
-manifest_hash: dbbf7e715eaa02c9fa7f76078518193895183d7f6112e745083b93405426d1bd
+manifest_hash: 4c7f23857bad357f9e68c475e0fe806276188d86d786074fc67ab21e3430e573
 target: esp32c6
 version: 3.0.0
