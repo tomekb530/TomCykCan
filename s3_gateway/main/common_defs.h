@@ -1,0 +1,86 @@
+#pragma once
+
+#include "cJSON.h"
+#include "driver/gpio.h"
+#include "esp_event.h"
+#include "esp_http_server.h"
+#include "esp_log.h"
+#include "esp_netif.h"
+#include "esp_spiffs.h"
+#include "esp_wifi.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/queue.h"
+#include "freertos/semphr.h"
+#include "freertos/task.h"
+#include "nvs_flash.h"
+#include <inttypes.h>
+#include <stdio.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <unistd.h>
+// Common definitions for S3 Gateway
+
+// Wi-Fi Config
+#define WIFI_SSID "DylizanRozpusty_CAN"
+#define WIFI_PASS "TomekToPrzeChuj"
+
+// Log Config
+#define LOG_BUFFER_SIZE 100
+#define LOG_FILE_PATH "/spiffs/can_log.csv"
+#define LOG_FILE_OLD "/spiffs/can_log_old.csv"
+
+// Structs
+typedef struct {
+  uint8_t bus; // 0 = Comfort, 1 = Motor
+  uint32_t timestamp_ms;
+  uint32_t id;
+  uint8_t dlc;
+  bool extd;
+  bool rtr;
+  uint8_t data[8];
+} log_message_t;
+
+typedef struct {
+  uint8_t bus; // 0 = Comfort, 1 = Motor
+  uint32_t id;
+  uint8_t dlc;
+  bool extd;
+  bool rtr;
+  uint8_t data[8];
+} rx_message_t;
+
+typedef struct {
+  char *payload;
+} ws_broadcast_ctx_t;
+
+// Queue & Mutex Handles
+extern QueueHandle_t rx_queue;
+extern QueueHandle_t log_queue;
+extern SemaphoreHandle_t log_file_mutex;
+
+// Web Server Handle
+extern httpd_handle_t server;
+
+// Packet & Error Counters
+extern uint32_t rx_count_comfort;
+extern uint32_t tx_count_comfort;
+extern uint32_t rx_err_comfort;
+extern uint32_t tx_err_comfort;
+
+extern uint32_t rx_count_motor;
+extern uint32_t tx_count_motor;
+extern uint32_t rx_err_motor;
+extern uint32_t tx_err_motor;
+
+// System Configuration Flags
+extern bool logging_enabled;
+extern bool comfort_preview_enabled;
+extern bool motor_preview_enabled;
+
+// WebSocket Batching Configuration
+#define WS_BATCH_SIZE 50
+extern rx_message_t ws_batch_buffer[WS_BATCH_SIZE];
+extern int ws_batch_count;
+extern uint32_t last_ws_flush_time;
+
+void flush_ws_batch(void);

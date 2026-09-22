@@ -1,0 +1,2170 @@
+<!DOCTYPE html>
+<html lang="pl">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>DyliżansRozpusty CAN Gateway</title>
+    <style>
+        :root {
+            --bg-base: #0a0b0d;
+            --bg-surface: #12141a;
+            --bg-panel: rgba(26, 29, 38, 0.6);
+            --border-glow: rgba(0, 229, 255, 0.15);
+            --border-color: rgba(255, 255, 255, 0.08);
+
+            --text-primary: #f1f5f9;
+            --text-secondary: #94a3b8;
+            --text-muted: #64748b;
+
+            --neon-blue: #00e5ff;
+            --neon-green: #39ff14;
+            --neon-pink: #ff007f;
+            --neon-purple: #bd00ff;
+            --neon-amber: #ffaa00;
+
+            --shadow-glow: 0 0 15px rgba(0, 229, 255, 0.2);
+            --font-main: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            --font-mono: "Courier New", Courier, monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-base);
+            color: var(--text-primary);
+            font-family: var(--font-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        header {
+            background-color: var(--bg-surface);
+            border-bottom: 1px solid var(--border-color);
+            padding: 1rem 2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        }
+
+        .logo-section {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+        }
+
+        .logo-icon {
+            width: 2.2rem;
+            height: 2.2rem;
+            color: var(--neon-blue);
+            filter: drop-shadow(0 0 5px var(--neon-blue));
+        }
+
+        .logo-title {
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            background: linear-gradient(135deg, var(--neon-blue), var(--neon-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .status-badge {
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            background: rgba(0, 0, 0, 0.3);
+            padding: 0.4rem 0.8rem;
+            border-radius: 50px;
+            border: 1px solid var(--border-color);
+            font-size: 0.85rem;
+            font-weight: 500;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background-color: var(--neon-pink);
+            box-shadow: 0 0 8px var(--neon-pink);
+        }
+
+        .status-dot.connected {
+            background-color: var(--neon-green);
+            box-shadow: 0 0 8px var(--neon-green);
+        }
+
+        .container {
+            display: flex;
+            flex: 1;
+            width: 100%;
+        }
+
+        .sidebar {
+            width: 260px;
+            background-color: var(--bg-surface);
+            border-right: 1px solid var(--border-color);
+            padding: 1.5rem 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+        }
+
+        .nav-btn {
+            display: flex;
+            align-items: center;
+            gap: 0.75rem;
+            padding: 0.8rem 1rem;
+            border: 1px solid transparent;
+            background: transparent;
+            color: var(--text-secondary);
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 0.95rem;
+            font-weight: 500;
+            text-align: left;
+            transition: all 0.2s ease;
+        }
+
+        .nav-btn svg {
+            width: 18px;
+            height: 18px;
+            transition: stroke 0.2s ease;
+        }
+
+        .nav-btn:hover {
+            background: rgba(255, 255, 255, 0.02);
+            color: var(--text-primary);
+        }
+
+        .nav-btn.active {
+            background: rgba(0, 229, 255, 0.06);
+            color: var(--neon-blue);
+            border-color: var(--border-glow);
+            box-shadow: inset 0 0 10px rgba(0, 229, 255, 0.05);
+        }
+
+        .nav-btn.active svg {
+            filter: drop-shadow(0 0 3px var(--neon-blue));
+        }
+
+        .main-content {
+            flex: 1;
+            padding: 2rem;
+            overflow-y: auto;
+            max-height: calc(100vh - 65px);
+        }
+
+        .tab-panel {
+            display: none;
+            animation: fadeIn 0.3s ease;
+        }
+
+        .tab-panel.active {
+            display: block;
+        }
+
+        @keyframes fadeIn {
+            from {
+                opacity: 0;
+                transform: translateY(5px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        h2 {
+            font-size: 1.7rem;
+            font-weight: 700;
+            margin-bottom: 1.5rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            border-bottom: 1px solid var(--border-color);
+            padding-bottom: 0.75rem;
+        }
+
+        /* Glassmorphism Panels */
+        .grid-layout {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .card {
+            background: var(--bg-panel);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            padding: 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: border-color 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: var(--border-glow);
+        }
+
+        .card-title {
+            font-size: 1.1rem;
+            font-weight: 600;
+            color: var(--text-secondary);
+            margin-bottom: 1.2rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .stat-val {
+            font-size: 2rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            font-family: var(--font-mono);
+            margin-bottom: 0.5rem;
+            text-shadow: 0 0 10px rgba(255, 255, 255, 0.05);
+        }
+
+        /* Progress Bar */
+        .progress-container {
+            width: 100%;
+            background: rgba(255, 255, 255, 0.05);
+            height: 8px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 0.5rem;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+        }
+
+        .progress-bar {
+            height: 100%;
+            background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple));
+            width: 0%;
+            transition: width 0.4s ease;
+        }
+
+        /* Forms */
+        .form-group {
+            margin-bottom: 1.2rem;
+        }
+
+        .form-group label {
+            display: block;
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.5rem;
+            font-weight: 500;
+        }
+
+        .form-control {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            padding: 0.75rem 1rem;
+            border-radius: 8px;
+            color: var(--text-primary);
+            font-size: 0.95rem;
+            transition: all 0.2s ease;
+        }
+
+        .form-control:focus {
+            outline: none;
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.15);
+        }
+
+        .flex-row {
+            display: flex;
+            gap: 1rem;
+        }
+
+        .flex-align-end {
+            align-items: flex-end;
+        }
+
+        /* Toggle switches */
+        .toggle-container {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0.5rem 0;
+        }
+
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 44px;
+            height: 24px;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(255, 255, 255, 0.1);
+            transition: .3s;
+            border-radius: 24px;
+            border: 1px solid var(--border-color);
+        }
+
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 16px;
+            width: 16px;
+            left: 3px;
+            bottom: 3px;
+            background-color: var(--text-secondary);
+            transition: .3s;
+            border-radius: 50%;
+        }
+
+        input:checked+.slider {
+            background-color: rgba(0, 229, 255, 0.2);
+            border-color: var(--neon-blue);
+        }
+
+        input:checked+.slider:before {
+            transform: translateX(20px);
+            background-color: var(--neon-blue);
+            box-shadow: 0 0 5px var(--neon-blue);
+        }
+
+        /* Buttons */
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.5rem;
+            padding: 0.75rem 1.5rem;
+            border: 1px solid var(--border-color);
+            background: rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+            border-radius: 8px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 0.95rem;
+        }
+
+        .btn:hover {
+            background: rgba(255, 255, 255, 0.07);
+        }
+
+        .btn-primary {
+            background: var(--neon-blue);
+            border-color: var(--neon-blue);
+            color: var(--bg-base);
+            box-shadow: var(--shadow-glow);
+        }
+
+        .btn-primary:hover {
+            background: #00b8cc;
+            border-color: #00b8cc;
+            box-shadow: 0 0 20px rgba(0, 229, 255, 0.35);
+        }
+
+        .btn-danger {
+            background: rgba(255, 0, 127, 0.1);
+            border-color: var(--neon-pink);
+            color: var(--neon-pink);
+        }
+
+        .btn-danger:hover {
+            background: var(--neon-pink);
+            color: var(--bg-base);
+            box-shadow: 0 0 15px rgba(255, 0, 127, 0.3);
+        }
+
+        /* Monospace Frames Tables */
+        .table-container {
+            background: var(--bg-panel);
+            border: 1px solid var(--border-color);
+            border-radius: 12px;
+            overflow: hidden;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            margin-top: 1rem;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9rem;
+            text-align: left;
+        }
+
+        th {
+            background-color: rgba(0, 0, 0, 0.4);
+            color: var(--text-secondary);
+            font-weight: 600;
+            padding: 1rem;
+            border-bottom: 1px solid var(--border-color);
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            letter-spacing: 0.5px;
+        }
+
+        td {
+            padding: 0.85rem 1rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.03);
+            color: var(--text-primary);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr.new-row {
+            animation: flashRow 0.3s ease-out;
+        }
+
+        @keyframes flashRow {
+            0% {
+                background-color: rgba(0, 229, 255, 0.1);
+            }
+
+            100% {
+                background-color: transparent;
+            }
+        }
+
+        .font-mono {
+            font-family: var(--font-mono);
+            font-weight: bold;
+        }
+
+        .badge {
+            display: inline-block;
+            padding: 0.2rem 0.5rem;
+            border-radius: 4px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid var(--border-color);
+        }
+
+        .badge-ext {
+            border-color: rgba(189, 0, 255, 0.4);
+            color: #d880ff;
+            background: rgba(189, 0, 255, 0.08);
+        }
+
+        .badge-rtr {
+            border-color: rgba(255, 170, 0, 0.4);
+            color: #ffcc66;
+            background: rgba(255, 170, 0, 0.08);
+        }
+
+        /* Hex bytes viewer */
+        .hex-data-container {
+            display: flex;
+            gap: 0.35rem;
+        }
+
+        .hex-byte {
+            font-family: var(--font-mono);
+            font-size: 0.95rem;
+            width: 28px;
+            text-align: center;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+            padding: 0.15rem 0;
+            border: 1px solid rgba(255, 255, 255, 0.02);
+            transition: all 0.5s ease;
+        }
+
+        /* Byte changing alerts */
+        .hex-byte.changed-up {
+            background-color: rgba(57, 255, 20, 0.3);
+            border-color: var(--neon-green);
+            color: var(--neon-green);
+            text-shadow: 0 0 5px var(--neon-green);
+            transform: scale(1.1);
+            transition: none;
+        }
+
+        .hex-byte.changed-down {
+            background-color: rgba(255, 0, 127, 0.3);
+            border-color: var(--neon-pink);
+            color: var(--neon-pink);
+            text-shadow: 0 0 5px var(--neon-pink);
+            transform: scale(1.1);
+            transition: none;
+        }
+
+        .hex-byte.changed {
+            background-color: rgba(0, 229, 255, 0.3);
+            border-color: var(--neon-blue);
+            color: var(--neon-blue);
+            text-shadow: 0 0 5px var(--neon-blue);
+            transform: scale(1.1);
+            transition: none;
+        }
+
+        /* Control Panel layout for filter */
+        .filter-panel {
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 8px;
+            padding: 1rem;
+            border: 1px solid var(--border-color);
+            margin-bottom: 1rem;
+            display: flex;
+            flex-wrap: wrap;
+            gap: 1rem;
+            align-items: center;
+        }
+
+        .filter-item {
+            flex: 1;
+            min-width: 180px;
+        }
+
+        .filter-item label {
+            display: block;
+            font-size: 0.75rem;
+            color: var(--text-secondary);
+            margin-bottom: 0.3rem;
+            font-weight: 500;
+        }
+
+        /* Transmitter layout */
+        .transmitter-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+        }
+
+        @media (max-width: 850px) {
+            .transmitter-grid {
+                grid-template-columns: 1fr;
+            }
+
+            .container {
+                flex-direction: column;
+            }
+
+            .sidebar {
+                width: 100%;
+                border-right: none;
+                border-bottom: 1px solid var(--border-color);
+                flex-direction: row;
+                overflow-x: auto;
+                padding: 0.75rem 1rem;
+            }
+
+            .nav-btn {
+                white-space: nowrap;
+            }
+
+            .main-content {
+                max-height: none;
+            }
+        }
+
+        /* Data Bytes inputs */
+        .data-inputs-container {
+            display: grid;
+            grid-template-columns: repeat(8, 1fr);
+            gap: 0.5rem;
+        }
+
+        .byte-input {
+            text-align: center;
+            font-family: var(--font-mono);
+            font-weight: bold;
+            text-transform: uppercase;
+        }
+
+        /* Presets list */
+        .presets-list {
+            display: flex;
+            flex-direction: column;
+            gap: 0.5rem;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .preset-item {
+            background: rgba(0, 0, 0, 0.2);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.6rem 0.8rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            transition: all 0.2s ease;
+        }
+
+        .preset-item:hover {
+            border-color: var(--neon-blue);
+            background: rgba(0, 229, 255, 0.02);
+        }
+
+        .preset-info {
+            display: flex;
+            flex-direction: column;
+            gap: 0.2rem;
+        }
+
+        .preset-name {
+            font-weight: 600;
+            font-size: 0.9rem;
+        }
+
+        .preset-details {
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            color: var(--text-muted);
+        }
+
+        .preset-actions {
+            display: flex;
+            gap: 0.5rem;
+        }
+
+        .btn-sm {
+            padding: 0.35rem 0.7rem;
+            font-size: 0.8rem;
+            border-radius: 6px;
+        }
+
+        /* Logging layout */
+        .log-stats {
+            display: flex;
+            flex-direction: column;
+            gap: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .log-stat-item {
+            display: flex;
+            justify-content: space-between;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+        }
+
+        /* Lua Code Editor Overlay & Syntax Highlighting */
+        .code-editor-container {
+            position: relative;
+            height: 360px;
+            background: #08090c;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        .code-editor-container pre,
+        .code-editor-container textarea {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 1rem;
+            font-family: var(--font-mono);
+            font-size: 0.9rem;
+            line-height: 1.5;
+            tab-size: 4;
+            -moz-tab-size: 4;
+            white-space: pre;
+            overflow: auto;
+            box-sizing: border-box;
+            border: none;
+            outline: none;
+        }
+
+        .code-editor-container pre {
+            pointer-events: none;
+            color: var(--text-primary);
+            background: transparent;
+            z-index: 1;
+        }
+
+        .code-editor-container textarea {
+            color: transparent;
+            caret-color: #39ff14;
+            background: transparent;
+            z-index: 2;
+            resize: none;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo-section">
+            <!-- Steering Wheel / CAN Bus Hub SVG Icon -->
+            <svg class="logo-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <circle cx="12" cy="12" r="10"></circle>
+                <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z">
+                </path>
+                <path d="M2 12h20"></path>
+            </svg>
+            <div class="logo-text">
+                <div class="logo-title">DyliżansRozpusty</div>
+                <div style="font-size: 0.75rem; color: var(--text-muted); font-weight: 500;">ESP32-S3 + C6 CAN Gateway</div>
+            </div>
+        </div>
+        <div style="display: flex; gap: 0.75rem; align-items: center;">
+            <div class="status-badge" id="c6-bridge-badge" style="border-color: rgba(255, 255, 255, 0.1);">
+                <span id="c6-dot" class="status-dot"></span>
+                <span id="c6-bridge-text">Mostek C6: Sprawdzanie...</span>
+            </div>
+            <div class="status-badge">
+                <span id="conn-dot" class="status-dot"></span>
+                <span id="conn-text">Brak Połączenia</span>
+            </div>
+        </div>
+    </header>
+
+    <div class="container">
+        <nav class="sidebar">
+            <button class="nav-btn active" onclick="showTab('dashboard')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <rect x="3" y="3" width="7" height="9" rx="1"></rect>
+                    <rect x="14" y="3" width="7" height="5" rx="1"></rect>
+                    <rect x="14" y="12" width="7" height="9" rx="1"></rect>
+                    <rect x="3" y="16" width="7" height="5" rx="1"></rect>
+                </svg>
+                Pulpit
+            </button>
+            <button class="nav-btn" onclick="showTab('live-monitor')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M4 6h16M4 12h16M4 18h16"></path>
+                </svg>
+                Podgląd na żywo
+            </button>
+            <button class="nav-btn" onclick="showTab('analyzer')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                </svg>
+                Analizator ID
+            </button>
+            <button class="nav-btn" onclick="showTab('transmitter')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"></path>
+                </svg>
+                Nadajnik CAN
+            </button>
+            <button class="nav-btn" onclick="showTab('logs')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M21 12V6a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-6z"></path>
+                    <path d="M12 7v5l3 3"></path>
+                </svg>
+                Logi SPIFFS
+            </button>
+            <button class="nav-btn" onclick="showTab('lua-editor')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path>
+                </svg>
+                Skrypty Lua
+            </button>
+        </nav>
+
+        <main class="main-content">
+            <!-- TAB: DASHBOARD -->
+            <div id="dashboard" class="tab-panel active">
+                <h2>Statystyki Systemowe</h2>
+                <div class="grid-layout" style="grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));">
+                    <div class="card">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                            <span>Szyna 1: CAN Comfort</span>
+                            <span class="badge" id="can-comfort-state" style="color:var(--neon-green)">ACTIVE</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                            100 kbps | TX=GPIO 21, RX=GPIO 3
+                        </div>
+                        <div
+                            style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.95rem;">
+                            <div>Odebrane: <span class="font-mono"
+                                    style="color:var(--neon-blue); font-weight:bold; font-size:1.1rem;"
+                                    id="rx-comfort-val">0</span></div>
+                            <div>Błędy RX: <span class="font-mono" id="rx-err-comfort-val"
+                                    style="color:var(--text-secondary)">0</span></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.95rem;">
+                            <div>Wysłane: <span class="font-mono"
+                                    style="color:var(--neon-purple); font-weight:bold; font-size:1.1rem;"
+                                    id="tx-comfort-val">0</span></div>
+                            <div>Błędy TX: <span class="font-mono" id="tx-err-comfort-val"
+                                    style="color:var(--text-secondary)">0</span></div>
+                        </div>
+                        <div class="toggle-container"
+                            style="border-top: 1px solid var(--border-color); margin-top: 0.75rem; padding-top: 0.75rem;">
+                            <div>
+                                <div style="font-weight:600; font-size:0.85rem;">Przesyłanie do podglądu</div>
+                                <div style="font-size:0.75rem; color:var(--text-muted)">Włącza/wyłącza ramki w
+                                    podglądzie</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="dashboard-comfort-preview-switch" checked
+                                    onchange="toggleComfortPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                            <span>Szyna 2: CAN Motor</span>
+                            <span class="badge" id="can-motor-state" style="color:var(--neon-green)">ACTIVE</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                            500 kbps | TX=GPIO 22, RX=GPIO 23
+                        </div>
+                        <div
+                            style="display: flex; justify-content: space-between; margin-bottom: 0.5rem; font-size: 0.95rem;">
+                            <div>Odebrane: <span class="font-mono"
+                                    style="color:var(--neon-blue); font-weight:bold; font-size:1.1rem;"
+                                    id="rx-motor-val">0</span></div>
+                            <div>Błędy RX: <span class="font-mono" id="rx-err-motor-val"
+                                    style="color:var(--text-secondary)">0</span></div>
+                        </div>
+                        <div style="display: flex; justify-content: space-between; font-size: 0.95rem;">
+                            <div>Wysłane: <span class="font-mono"
+                                    style="color:var(--neon-purple); font-weight:bold; font-size:1.1rem;"
+                                    id="tx-motor-val">0</span></div>
+                            <div>Błędy TX: <span class="font-mono" id="tx-err-motor-val"
+                                    style="color:var(--text-secondary)">0</span></div>
+                        </div>
+                        <div class="toggle-container"
+                            style="border-top: 1px solid var(--border-color); margin-top: 0.75rem; padding-top: 0.75rem;">
+                            <div>
+                                <div style="font-weight:600; font-size:0.85rem;">Przesyłanie do podglądu</div>
+                                <div style="font-size:0.75rem; color:var(--text-muted)">Włącza/wyłącza ramki w
+                                    podglądzie</div>
+                            </div>
+                            <label class="switch">
+                                <input type="checkbox" id="dashboard-motor-preview-switch"
+                                    onchange="toggleMotorPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Pamięć SPIFFS</div>
+                        <div class="stat-val" id="spiffs-val" style="margin-bottom:0.25rem; font-size:1.5rem;">0 / 0 KB
+                        </div>
+                        <div class="progress-container" style="margin-bottom:0.25rem;">
+                            <div class="progress-bar" id="spiffs-bar"></div>
+                        </div>
+                        <p style="font-size:0.85rem; color:var(--text-muted); margin:0;" id="spiffs-percentage">
+                            0% zajęte
+                        </p>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                            <span>Mostek: ESP32-C6</span>
+                            <span class="badge" id="c6-bridge-card-state" style="color:var(--neon-green)">ONLINE</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                            Szyna SPI DMA @ 20 MHz
+                        </div>
+                        <div style="margin-bottom: 0.5rem;">
+                            <div style="font-size:0.85rem; color:var(--text-muted)">Czas odpowiedzi (Ping / RTT):</div>
+                            <div class="font-mono" id="c6-bridge-ping-val"
+                                style="color:var(--neon-blue); font-weight:bold; font-size:1.4rem;">-- µs</div>
+                        </div>
+                        <div
+                            style="font-size:0.8rem; color:var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
+                            Status łącza: <span id="c6-bridge-substatus" style="color:var(--neon-green)">Aktywne</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 1.5rem;">
+                    <div class="card-title">Szczegóły Punktu Dostępowego (AP)</div>
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                        <label>SSID sieci Wi-Fi:</label>
+                        <div class="font-mono" style="font-size:1.1rem; color: var(--neon-blue);">DylizanRozpusty_CAN
+                        </div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0.5rem;">
+                        <label>Hasło:</label>
+                        <div class="font-mono">12345678</div>
+                    </div>
+                    <div class="form-group" style="margin-bottom:0;">
+                        <label>Adres IP bramki:</label>
+                        <div class="font-mono" style="color: var(--neon-green)">192.168.4.1</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: LIVE MONITOR -->
+            <div id="live-monitor" class="tab-panel">
+                <h2>Podgląd Ramek CAN w Czasie Rzeczywistym</h2>
+
+                <div class="filter-panel">
+                    <div class="filter-item" style="flex: 1.5; min-width: 150px;">
+                        <label for="filter-bus">Szyna CAN:</label>
+                        <select id="filter-bus" class="form-control" onchange="applyFilters()">
+                            <option value="all">Wszystkie</option>
+                            <option value="0">CAN Comfort (100k)</option>
+                            <option value="1">CAN Motor (500k)</option>
+                        </select>
+                    </div>
+                    <div class="filter-item" style="flex: 2; min-width: 200px;">
+                        <label for="filter-id-include">Filtruj ID (np. 1A0, 2B3, lub 100-200):</label>
+                        <input type="text" id="filter-id-include" class="form-control" placeholder="Puste = wszystkie"
+                            oninput="applyFilters()">
+                    </div>
+                    <div class="filter-item" style="flex: 2; min-width: 200px;">
+                        <label for="filter-id-exclude">Wyklucz ID (np. 540):</label>
+                        <input type="text" id="filter-id-exclude" class="form-control"
+                            placeholder="Wyklucz ID rozdzielając przecinkami" oninput="applyFilters()">
+                    </div>
+                    <div class="filter-item" style="flex: 1.5; min-width: 160px;">
+                        <label>Ramki CAN Comfort:</label>
+                        <div class="toggle-container"
+                            style="padding: 0.45rem 0; justify-content: flex-start; gap: 0.5rem;">
+                            <label class="switch">
+                                <input type="checkbox" id="live-comfort-preview-switch" checked
+                                    onchange="toggleComfortPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                            <span id="live-comfort-preview-label"
+                                style="font-size:0.85rem; color:var(--neon-green)">Włączone</span>
+                        </div>
+                    </div>
+                    <div class="filter-item" style="flex: 1.5; min-width: 160px;">
+                        <label>Ramki CAN Motor:</label>
+                        <div class="toggle-container"
+                            style="padding: 0.45rem 0; justify-content: flex-start; gap: 0.5rem;">
+                            <label class="switch">
+                                <input type="checkbox" id="live-motor-preview-switch"
+                                    onchange="toggleMotorPreviewState(this.checked)">
+                                <span class="slider"></span>
+                            </label>
+                            <span id="live-motor-preview-label"
+                                style="font-size:0.85rem; color:var(--text-secondary)">Wyłączone</span>
+                        </div>
+                    </div>
+                    <div class="filter-item" style="flex: 1; min-width: 100px;">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-primary" id="btn-freeze" onclick="toggleFreeze()" style="width:100%;">
+                            Zamroź
+                        </button>
+                    </div>
+                    <div class="filter-item" style="flex: 1; min-width: 100px;">
+                        <label>&nbsp;</label>
+                        <button class="btn btn-danger" onclick="clearLiveTable()" style="width:100%;">
+                            Wyczyść
+                        </button>
+                    </div>
+                </div>
+
+                <div class="table-container">
+                    <table id="live-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 12%;">Czas (ms)</th>
+                                <th style="width: 14%;">Szyna</th>
+                                <th style="width: 15%;">ID (Hex)</th>
+                                <th style="width: 8%;">DLC</th>
+                                <th style="width: 12%;">Flagi</th>
+                                <th style="width: 39%;">Dane (Hex)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="live-tbody">
+                            <!-- Live frames inserted here -->
+                            <tr>
+                                <td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                    Oczekiwanie na ramki CAN...
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB: ANALYZER -->
+            <div id="analyzer" class="tab-panel">
+                <h2>Analiza Aktywnych ID (Grupowanie)</h2>
+                <p style="color:var(--text-secondary); margin-bottom:1rem;">
+                    Unikalne ID ramek wykryte na obu szynach z automatycznym wykrywaniem zmian danych (zmienione bajty
+                    są podświetlane na żywo).
+                </p>
+                <div class="table-container">
+                    <table id="analyzer-table">
+                        <thead>
+                            <tr>
+                                <th>Szyna</th>
+                                <th>ID (Hex)</th>
+                                <th>DLC</th>
+                                <th>Flagi</th>
+                                <th>Licznik</th>
+                                <th>Okres (ms)</th>
+                                <th>Częstotliwość (Hz)</th>
+                                <th>Dane (Hex)</th>
+                            </tr>
+                        </thead>
+                        <tbody id="analyzer-tbody">
+                            <tr>
+                                <td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">
+                                    Brak zanalizowanych ramek. Podłącz szynę CAN, aby rozpocząć detekcję.
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <!-- TAB: TRANSMITTER -->
+            <div id="transmitter" class="tab-panel">
+                <h2>Wysyłanie Ramek CAN</h2>
+                <div class="transmitter-grid">
+                    <div class="card">
+                        <div class="card-title">Nowa Ramka CAN</div>
+
+                        <div class="form-group">
+                            <label for="tx-bus">Szyna docelowa:</label>
+                            <select id="tx-bus" class="form-control">
+                                <option value="0">Comfort (100 kbps)</option>
+                                <option value="1">Motor (500 kbps)</option>
+                            </select>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="tx-id">ID ramki (Hex):</label>
+                            <input type="text" id="tx-id" class="form-control font-mono" placeholder="np. 1F5"
+                                value="100">
+                        </div>
+
+                        <div class="form-group">
+                            <label>Flagi:</label>
+                            <div style="display:flex; gap:1.5rem; margin-top:0.3rem;">
+                                <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+                                    <input type="checkbox" id="tx-ext"> Extended Frame (29-bit ID)
+                                </label>
+                                <label style="display:flex; align-items:center; gap:0.5rem; cursor:pointer;">
+                                    <input type="checkbox" id="tx-rtr"> RTR (Remote Request)
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="tx-dlc">DLC (Długość danych): <span id="tx-dlc-val"
+                                    style="color: var(--neon-blue)">8</span> bajtów</label>
+                            <input type="range" id="tx-dlc" min="0" max="8" value="8"
+                                style="width:100%; cursor:pointer;" oninput="updateTxDlc(this.value)">
+                        </div>
+
+                        <div class="form-group" id="data-bytes-group">
+                            <label>Dane (Hex):</label>
+                            <div class="data-inputs-container">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db0" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db1" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db2" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db3" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db4" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db5" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db6" value="00">
+                                <input type="text" maxlength="2" class="form-control byte-input" id="db7" value="00">
+                            </div>
+                        </div>
+
+                        <div class="form-group" style="margin-top: 1.5rem; display:flex; gap:1rem;">
+                            <button class="btn btn-primary" onclick="sendCanFrame()" style="flex:1;">
+                                Wyślij Ramkę
+                            </button>
+                            <button class="btn" onclick="saveAsPreset()">
+                                Zapisz Preset
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title">Zapisane Presety (Szybkie wysyłanie)</div>
+                        <div class="presets-list" id="presets-container">
+                            <!-- Presets inserted here by JS -->
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card" style="margin-top: 1.5rem;">
+                    <div class="card-title">Nadawanie Cykliczne (Wysyłaj okresowo)</div>
+                    <div class="flex-row flex-align-end">
+                        <div class="form-group" style="flex:2; margin-bottom:0;">
+                            <label for="cycle-period">Okres wysyłania (ms):</label>
+                            <input type="number" id="cycle-period" class="form-control" value="500" min="10">
+                        </div>
+                        <div style="flex:1;">
+                            <button class="btn btn-primary" id="btn-cycle" onclick="toggleCyclicSend()"
+                                style="width:100%;">
+                                Uruchom Wysyłanie
+                            </button>
+                        </div>
+                    </div>
+                    <p style="font-size:0.85rem; color:var(--text-muted); margin-top:0.75rem;" id="cycle-status-text">
+                        Wysyłanie okresowe jest nieaktywne.
+                    </p>
+                </div>
+            </div>
+
+            <!-- TAB: LOGS -->
+            <div id="logs" class="tab-panel">
+                <h2>Zarządzanie Logami na SPIFFS</h2>
+                <div class="card">
+                    <div class="card-title">Bieżący Status Logowania</div>
+                    <div class="log-stats">
+                        <div class="log-stat-item">
+                            <span>Zapis do SPIFFS:</span>
+                            <span id="log-status-badge" class="badge" style="color:var(--neon-green)">AKTYWNY</span>
+                        </div>
+                        <div class="log-stat-item">
+                            <span>Rozmiar pliku logu:</span>
+                            <span id="log-size-val" class="font-mono">0 KB</span>
+                        </div>
+                        <div class="log-stat-item" style="border:none;">
+                            <span>Format zapisu:</span>
+                            <span class="font-mono">CSV (Timestamp, ID, Ext, RTR, DLC, Data...)</span>
+                        </div>
+                    </div>
+
+                    <div class="form-group toggle-container"
+                        style="border-top:1px solid var(--border-color); padding-top:1.5rem;">
+                        <div>
+                            <div style="font-weight:600; margin-bottom:0.25rem;">Zapisuj ramki do pamięci flash</div>
+                            <div style="font-size:0.8rem; color:var(--text-secondary)">
+                                Wyłącz, aby oszczędzać zużycie pamięci flash ESP32-C6
+                            </div>
+                        </div>
+                        <label class="switch">
+                            <input type="checkbox" id="logging-enabled-switch" checked
+                                onchange="toggleLoggingState(this.checked)">
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+
+                    <div style="display:flex; gap:1rem; margin-top:2rem;">
+                        <button class="btn btn-primary" onclick="downloadLog()" style="flex:1;">
+                            Pobierz Plik Logu (.csv)
+                        </button>
+                        <button class="btn btn-danger" onclick="clearLogsOnServer()" style="flex:1;">
+                            Wyczyść Pamięć Logów
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB: LUA SCRIPT EDITOR -->
+            <div id="lua-editor" class="tab-panel">
+                <h2>Skrypty Lua 5.4 i Automatyzacja w tle</h2>
+                <p style="color:var(--text-secondary); margin-bottom:1.5rem;">
+                    Napisz skrypt w języku Lua, który zapisze się w pamięci flash ESP32 (SPIFFS) i będzie działać
+                    autonomicznie bez potrzeby otwartej przeglądarki.
+                </p>
+                <div class="card">
+                    <div class="card-title" style="display:flex; justify-content:space-between; align-items:center;">
+                        <span>Edytor Skryptu CAN (Lua)</span>
+                        <span class="badge" id="lua-status-badge" style="color:var(--neon-green)">Sprawdzanie...</span>
+                    </div>
+
+                    <div class="form-group" style="margin-top:1rem;">
+                        <div class="code-editor-container">
+                            <pre id="lua-highlight-layer" aria-hidden="true"></pre>
+                            <textarea id="lua-code-editor" class="font-mono" spellcheck="false"
+                                placeholder="-- Wczytywanie skryptu..." oninput="updateLuaHighlight()"
+                                onscroll="syncLuaScroll()"></textarea>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:1rem; flex-wrap:wrap; margin-top:1rem;">
+                        <button class="btn btn-primary" onclick="saveLuaScript()" style="flex:1.5; min-width:200px;">
+                            Zapisz i Uruchom na ESP32
+                        </button>
+                        <button class="btn" onclick="loadLuaTemplate()" style="flex:1; min-width:140px;">
+                            Wczytaj Szablon
+                        </button>
+                        <button class="btn btn-danger" onclick="deleteLuaScript()" style="flex:1; min-width:140px;">
+                            Wyczyść Skrypt
+                        </button>
+                    </div>
+
+                    <div style="margin-top:1.5rem;">
+                        <div
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                            <label style="font-size:0.85rem; color:var(--text-secondary); margin:0;">Konsola i Logi Lua
+                                Na Żywo (Terminal):</label>
+                            <button class="btn btn-sm" onclick="clearLuaConsole()"
+                                style="padding:0.2rem 0.5rem; font-size:0.75rem;">Wyczyść Konsolę</button>
+                        </div>
+                        <pre id="lua-console-output" class="font-mono"
+                            style="background:#050608; padding:0.75rem 1rem; border-radius:8px; border:1px solid var(--border-color); color:var(--neon-green); font-size:0.85rem; height:160px; overflow-y:auto; margin:0; white-space:pre-wrap; word-wrap:break-word;">[System] Konsola Lua gotowa. Oczekiwanie na zdarzenia print()...</pre>
+
+                        <div style="display:flex; gap:0.5rem; margin-top:0.5rem;">
+                            <input type="text" id="lua-repl-input" class="form-control font-mono"
+                                style="background:#0a0b0d; font-size:0.85rem;"
+                                placeholder="> np. print('Witaj', millis()) lub canSend(0, 0x1A0, 1, 0xFF)"
+                                onkeydown="if(event.key==='Enter') sendLuaEval()">
+                            <button class="btn btn-primary btn-sm" onclick="sendLuaEval()"
+                                style="min-width:90px;">Wykonaj</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let ws;
+        let activeTab = 'dashboard';
+        let isFrozen = false;
+        let incomingFrames = []; // Buffer for scrolling live view
+        let analyzerData = {}; // Grouped data: BUS-ID -> message details
+        let cyclicSenderInterval = null;
+        let isCyclicSending = false;
+
+        // Default Presets
+        const DEFAULT_PRESETS = [
+            { bus: 0, id: "1A0", ext: false, rtr: false, dlc: 8, data: ["01", "02", "03", "04", "05", "06", "07", "08"], label: "Silnik RPM (Comfort)" },
+            { bus: 1, id: "2F0", ext: false, rtr: false, dlc: 4, data: ["FF", "00", "55", "AA", "00", "00", "00", "00"], label: "Prędkości Kół (Motor)" },
+            { bus: 0, id: "512", ext: false, rtr: false, dlc: 8, data: ["12", "34", "56", "78", "90", "AB", "CD", "EF"], label: "Bramka Centralna (Comfort)" }
+        ];
+
+        let presets = [];
+
+        window.onload = function () {
+            // Load presets
+            const savedPresets = localStorage.getItem('can_presets');
+            if (savedPresets) {
+                presets = JSON.parse(savedPresets);
+            } else {
+                presets = DEFAULT_PRESETS;
+                localStorage.setItem('can_presets', JSON.stringify(presets));
+            }
+            renderPresets();
+            setupInputNavigation();
+            connectWebSocket();
+        };
+
+        function connectWebSocket() {
+            const wsUrl = `ws://${window.location.hostname}/ws`;
+            console.log(`Connecting to WebSocket at ${wsUrl}`);
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = function () {
+                console.log("WebSocket connected");
+                document.getElementById('conn-dot').className = "status-dot connected";
+                document.getElementById('conn-text').textContent = "Połączono";
+            };
+
+            ws.onclose = function () {
+                console.log("WebSocket disconnected");
+                document.getElementById('conn-dot').className = "status-dot";
+                document.getElementById('conn-text').textContent = "Brak Połączenia";
+                // Reconnect in 3 seconds
+                setTimeout(connectWebSocket, 3000);
+            };
+
+            ws.onmessage = function (event) {
+                try {
+                    const data = JSON.parse(event.data);
+                    if (data.t === 'rxb') {
+                        if (data.f && Array.isArray(data.f)) {
+                            data.f.forEach(f => {
+                                f.ts = data.ts;
+                                handleIncomingFrame(f);
+                            });
+                        }
+                    } else if (data.t === 'rx') {
+                        handleIncomingFrame(data);
+                    } else if (data.t === 'sys') {
+                        handleSystemStatus(data);
+                    } else if (data.t === 'lua_log') {
+                        appendLuaConsoleLog(data.msg);
+                    }
+                } catch (e) {
+                    console.error("Error parsing WS packet:", e);
+                }
+            };
+        }
+
+        function handleSystemStatus(data) {
+            // Update Dashboard UI
+            const spiffsUsedKb = Math.round(data.spiffs_used / 1024);
+            const spiffsTotalKb = Math.round(data.spiffs_total / 1024);
+            document.getElementById('spiffs-val').textContent = `${spiffsUsedKb} / ${spiffsTotalKb} KB`;
+
+            const spiffsPct = spiffsTotalKb > 0 ? Math.round((spiffsUsedKb / spiffsTotalKb) * 100) : 0;
+            document.getElementById('spiffs-bar').style.width = `${spiffsPct}%`;
+            document.getElementById('spiffs-percentage').textContent = `${spiffsPct}% zajęte`;
+
+            const stateNames = ["ACTIVE", "WARNING", "PASSIVE", "BUS_OFF"];
+            const stateColors = ["var(--neon-green)", "var(--neon-amber)", "var(--neon-pink)", "var(--neon-pink)"];
+
+            if (data.buses && Array.isArray(data.buses)) {
+                data.buses.forEach(b => {
+                    const suffix = (b.id === 1) ? "motor" : "comfort";
+                    document.getElementById(`rx-${suffix}-val`).textContent = b.rx_cnt;
+                    document.getElementById(`tx-${suffix}-val`).textContent = b.tx_cnt;
+                    document.getElementById(`rx-err-${suffix}-val`).textContent = b.rx_err;
+                    document.getElementById(`tx-err-${suffix}-val`).textContent = b.tx_err;
+
+                    const badge = document.getElementById(`can-${suffix}-state`);
+                    if (badge && b.twai_sta >= 0 && b.twai_sta < 4) {
+                        badge.textContent = stateNames[b.twai_sta];
+                        badge.style.color = stateColors[b.twai_sta];
+                    }
+                });
+            }
+
+            // Logs UI
+            document.getElementById('log-size-val').textContent = `${spiffsUsedKb} KB`;
+            const logBadge = document.getElementById('log-status-badge');
+            if (data.logging) {
+                logBadge.textContent = "AKTYWNY";
+                logBadge.style.color = "var(--neon-green)";
+                logBadge.style.borderColor = "rgba(57, 255, 20, 0.3)";
+                document.getElementById('logging-enabled-switch').checked = true;
+            } else {
+                logBadge.textContent = "NIEAKTYWNY";
+                logBadge.style.color = "var(--text-secondary)";
+                logBadge.style.borderColor = "var(--border-color)";
+                document.getElementById('logging-enabled-switch').checked = false;
+            }
+
+            // Comfort preview switch UI
+            const comfortPreviewEnabled = (data.comfort_preview !== undefined) ? !!data.comfort_preview : true;
+            const comfortSwitches = ['dashboard-comfort-preview-switch', 'live-comfort-preview-switch'];
+            comfortSwitches.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.checked = comfortPreviewEnabled;
+            });
+            const comfortLabel = document.getElementById('live-comfort-preview-label');
+            if (comfortLabel) {
+                if (comfortPreviewEnabled) {
+                    comfortLabel.textContent = "Włączone";
+                    comfortLabel.style.color = "var(--neon-green)";
+                } else {
+                    comfortLabel.textContent = "Wyłączone";
+                    comfortLabel.style.color = "var(--text-secondary)";
+                }
+            }
+
+            // Motor preview switch UI
+            const motorPreviewEnabled = !!data.motor_preview;
+            const motorSwitches = ['dashboard-motor-preview-switch', 'live-motor-preview-switch'];
+            motorSwitches.forEach(id => {
+                const el = document.getElementById(id);
+                if (el) el.checked = motorPreviewEnabled;
+            });
+            const motorLabel = document.getElementById('live-motor-preview-label');
+            if (motorLabel) {
+                if (motorPreviewEnabled) {
+                    motorLabel.textContent = "Włączone";
+                    motorLabel.style.color = "var(--neon-green)";
+                } else {
+                    motorLabel.textContent = "Wyłączone";
+                    motorLabel.style.color = "var(--text-secondary)";
+                }
+            }
+
+            // Lua Engine Badge UI
+            const luaBadge = document.getElementById('lua-status-badge');
+            if (luaBadge) {
+                luaBadge.textContent = data.lua_status || (data.lua_enabled ? "Aktywny" : "Wyłączony");
+                luaBadge.style.color = data.lua_enabled ? "var(--neon-green)" : "var(--neon-amber)";
+            }
+
+            // C6 SPI Inter-Chip Link & Ping Status UI
+            const isSpiOnline = (data.spi_online !== undefined) ? !!data.spi_online : false;
+            const spiPingUs = data.spi_ping_us || 0;
+            const pingDisplay = spiPingUs < 1000 ? `${spiPingUs} µs` : `${(spiPingUs / 1000).toFixed(1)} ms`;
+
+            const c6Dot = document.getElementById('c6-dot');
+            const c6Text = document.getElementById('c6-bridge-text');
+            const c6Badge = document.getElementById('c6-bridge-badge');
+            const c6CardState = document.getElementById('c6-bridge-card-state');
+            const c6PingVal = document.getElementById('c6-bridge-ping-val');
+            const c6Substatus = document.getElementById('c6-bridge-substatus');
+
+            if (c6Dot && c6Text) {
+                if (isSpiOnline) {
+                    c6Dot.className = "status-dot connected";
+                    c6Text.textContent = `Mostek C6: Połączono (${pingDisplay})`;
+                    if (c6Badge) c6Badge.style.borderColor = "rgba(57, 255, 20, 0.3)";
+                } else {
+                    c6Dot.className = "status-dot";
+                    c6Text.textContent = "Mostek C6: Brak Połączenia";
+                    if (c6Badge) c6Badge.style.borderColor = "rgba(255, 0, 127, 0.3)";
+                }
+            }
+
+            if (c6CardState) {
+                if (isSpiOnline) {
+                    c6CardState.textContent = "ONLINE";
+                    c6CardState.style.color = "var(--neon-green)";
+                    if (c6PingVal) c6PingVal.textContent = pingDisplay;
+                    if (c6Substatus) {
+                        c6Substatus.textContent = "Połączono bezstratnie";
+                        c6Substatus.style.color = "var(--neon-green)";
+                    }
+                } else {
+                    c6CardState.textContent = "OFFLINE";
+                    c6CardState.style.color = "var(--neon-pink)";
+                    if (c6PingVal) c6PingVal.textContent = "Brak odpowiedzi";
+                    if (c6Substatus) {
+                        c6Substatus.textContent = "Sprawdź połączenia SPI / zasilanie";
+                        c6Substatus.style.color = "var(--neon-pink)";
+                    }
+                }
+            }
+        }
+
+        function handleIncomingFrame(frame) {
+            // Formatted timestamp
+            const ts = frame.ts;
+            const hexId = '0x' + frame.id.toString(16).toUpperCase();
+
+            // Format data bytes
+            let hexStr = "";
+            let byteArr = frame.d;
+            if (frame.rtr) {
+                hexStr = "(Remote Transmission Request)";
+            } else {
+                hexStr = byteArr.map(b => b.toString(16).toUpperCase().padStart(2, '0')).join(' ');
+            }
+
+            const parsedFrame = {
+                bus: frame.b, // 0 = Comfort, 1 = Motor
+                ts: ts,
+                id: frame.id,
+                hexId: hexId,
+                ext: frame.ext,
+                rtr: frame.rtr,
+                dlc: frame.dlc,
+                data: byteArr,
+                hexStr: hexStr
+            };
+
+            // 1. Live scrolling monitor
+            if (!isFrozen) {
+                incomingFrames.unshift(parsedFrame);
+                if (incomingFrames.length > 50) {
+                    incomingFrames.pop();
+                }
+                renderLiveTable();
+            }
+
+            // 2. Analyzer (group by ID)
+            updateAnalyzer(parsedFrame);
+        }
+
+        function applyFilters() {
+            renderLiveTable();
+        }
+
+        function renderLiveTable() {
+            const tbody = document.getElementById('live-tbody');
+
+            // Filter configuration
+            const filterBus = document.getElementById('filter-bus').value;
+            const includeVal = document.getElementById('filter-id-include').value.trim();
+            const excludeVal = document.getElementById('filter-id-exclude').value.trim();
+
+            let filterIncludes = parseIdFilter(includeVal);
+            let filterExcludes = parseIdFilter(excludeVal);
+
+            let filtered = incomingFrames.filter(frame => {
+                // Filter by bus
+                if (filterBus !== 'all' && frame.bus !== parseInt(filterBus)) {
+                    return false;
+                }
+                // If include filter is active, check if frame ID matches
+                if (filterIncludes.length > 0) {
+                    let match = filterIncludes.some(f => f.match(frame.id));
+                    if (!match) return false;
+                }
+                // If exclude filter is active, check if frame ID matches
+                if (filterExcludes.length > 0) {
+                    let match = filterExcludes.some(f => f.match(frame.id));
+                    if (match) return false;
+                }
+                return true;
+            });
+
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-muted); padding: 2rem;">Brak pasujących ramek.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(frame => {
+                let flagBadges = "";
+                if (frame.ext) flagBadges += `<span class="badge badge-ext">EXT</span> `;
+                if (frame.rtr) flagBadges += `<span class="badge badge-rtr">RTR</span>`;
+                if (!flagBadges) flagBadges = `<span class="badge" style="color:var(--text-muted);">STD</span>`;
+
+                const busLabel = frame.bus === 1 ? `<span style="color:var(--neon-amber); font-weight:bold;">MOTOR</span>` : `<span style="color:var(--neon-blue); font-weight:bold;">COMFORT</span>`;
+
+                return `<tr class="new-row">
+                    <td class="font-mono">${frame.ts}</td>
+                    <td class="font-mono">${busLabel}</td>
+                    <td class="font-mono" style="color: var(--neon-blue);">${frame.hexId}</td>
+                    <td class="font-mono">${frame.dlc}</td>
+                    <td>${flagBadges}</td>
+                    <td class="font-mono" style="letter-spacing:1px;">${frame.hexStr}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        function updateAnalyzer(frame) {
+            const now = Date.now();
+            const key = `${frame.bus}-${frame.id}`;
+
+            if (!analyzerData[key]) {
+                analyzerData[key] = {
+                    bus: frame.bus,
+                    id: frame.id,
+                    hexId: frame.hexId,
+                    ext: frame.ext,
+                    rtr: frame.rtr,
+                    dlc: frame.dlc,
+                    count: 0,
+                    lastTs: now,
+                    lastFrameTs: frame.ts,
+                    period: 0,
+                    data: Array(8).fill(0),
+                    changedBytes: Array(8).fill(0), // timestamps of when byte was updated
+                    lastByteValues: Array(8).fill(0)
+                };
+            }
+
+            const entry = analyzerData[key];
+            entry.count++;
+
+            // Period calculation
+            if (entry.count > 1) {
+                const diff = frame.ts - entry.lastFrameTs;
+                if (diff > 0) {
+                    // Simple running average for period
+                    entry.period = Math.round(entry.period * 0.7 + diff * 0.3);
+                }
+            }
+            entry.lastFrameTs = frame.ts;
+            entry.lastTs = now;
+            entry.dlc = frame.dlc;
+
+            // Detect changing bytes
+            if (!frame.rtr) {
+                for (let i = 0; i < frame.dlc; i++) {
+                    const newVal = frame.data[i];
+                    const oldVal = entry.data[i];
+                    if (newVal !== oldVal) {
+                        entry.lastByteValues[i] = oldVal;
+                        entry.data[i] = newVal;
+
+                        if (entry.count > 1) {
+                            // Mark when byte changed and its direction
+                            if (newVal > oldVal) {
+                                entry.changedBytes[i] = { time: now, dir: 'up' };
+                            } else {
+                                entry.changedBytes[i] = { time: now, dir: 'down' };
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (activeTab === 'analyzer') {
+                renderAnalyzerTable();
+            }
+        }
+
+        function renderAnalyzerTable() {
+            const tbody = document.getElementById('analyzer-tbody');
+            const sortedKeys = Object.keys(analyzerData).sort((a, b) => {
+                const partsA = a.split('-');
+                const partsB = b.split('-');
+                if (partsA[0] !== partsB[0]) return parseInt(partsA[0]) - parseInt(partsB[0]);
+                return parseInt(partsA[1]) - parseInt(partsB[1]);
+            });
+
+            if (sortedKeys.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 2rem;">Brak zanalizowanych ramek.</td></tr>`;
+                return;
+            }
+
+            const now = Date.now();
+
+            tbody.innerHTML = sortedKeys.map(key => {
+                const entry = analyzerData[key];
+
+                let flagBadges = "";
+                if (entry.ext) flagBadges += `<span class="badge badge-ext">EXT</span> `;
+                if (entry.rtr) flagBadges += `<span class="badge badge-rtr">RTR</span>`;
+                if (!flagBadges) flagBadges = `<span class="badge" style="color:var(--text-muted);">STD</span>`;
+
+                const hz = entry.period > 0 ? (1000 / entry.period).toFixed(1) : '0';
+                const periodStr = entry.period > 0 ? `${entry.period}` : '--';
+                const hzStr = entry.period > 0 ? `${hz}` : '--';
+
+                const busLabel = entry.bus === 1 ? `<span style="color:var(--neon-amber); font-weight:bold;">MOTOR</span>` : `<span style="color:var(--neon-blue); font-weight:bold;">COMFORT</span>`;
+
+                // Build hex bytes layout
+                let hexBytesHtml = '<div class="hex-data-container">';
+                if (entry.rtr) {
+                    hexBytesHtml += `<span style="color: var(--text-muted); font-size: 0.85rem;">[RTR Request]</span>`;
+                } else {
+                    for (let i = 0; i < 8; i++) {
+                        if (i < entry.dlc) {
+                            const valStr = entry.data[i].toString(16).toUpperCase().padStart(2, '0');
+
+                            // Check highlight classes
+                            let highlightClass = "";
+                            const changeInfo = entry.changedBytes[i];
+                            if (changeInfo && (now - changeInfo.time < 500)) {
+                                highlightClass = changeInfo.dir === 'up' ? 'changed-up' : 'changed-down';
+                            }
+
+                            hexBytesHtml += `<span class="hex-byte ${highlightClass}">${valStr}</span>`;
+                        } else {
+                            hexBytesHtml += `<span class="hex-byte" style="opacity: 0.15;">--</span>`;
+                        }
+                    }
+                }
+                hexBytesHtml += '</div>';
+
+                return `<tr>
+                    <td class="font-mono">${busLabel}</td>
+                    <td class="font-mono" style="color: var(--neon-blue); font-size: 1rem;">${entry.hexId}</td>
+                    <td class="font-mono">${entry.dlc}</td>
+                    <td>${flagBadges}</td>
+                    <td class="font-mono" style="color: var(--text-secondary);">${entry.count}</td>
+                    <td class="font-mono" style="color: var(--neon-green);">${periodStr}</td>
+                    <td class="font-mono" style="color: var(--neon-purple);">${hzStr}</td>
+                    <td>${hexBytesHtml}</td>
+                </tr>`;
+            }).join('');
+        }
+
+        // Helper to parse comma-separated filter IDs
+        function parseIdFilter(input) {
+            if (!input) return [];
+            return input.split(',').map(s => {
+                s = s.trim();
+                if (s.includes('-')) {
+                    // It's a range (e.g. 100-200)
+                    const range = s.split('-').map(x => parseHexOrDec(x.trim()));
+                    return {
+                        match: (id) => (id >= range[0] && id <= range[1])
+                    };
+                } else {
+                    // Single ID
+                    const singleId = parseHexOrDec(s);
+                    return {
+                        match: (id) => (id === singleId)
+                    };
+                }
+            }).filter(f => f !== null);
+        }
+
+        function parseHexOrDec(str) {
+            if (str.toLowerCase().startsWith('0x')) {
+                return parseInt(str, 16);
+            }
+            // Auto detect hex if it contains alpha characters
+            if (/[a-fA-F]/.test(str)) {
+                return parseInt(str, 16);
+            }
+            return parseInt(str, 10);
+        }
+
+        function toggleFreeze() {
+            isFrozen = !isFrozen;
+            const btn = document.getElementById('btn-freeze');
+            if (isFrozen) {
+                btn.textContent = "Wznów";
+                btn.className = "btn";
+            } else {
+                btn.textContent = "Zamroź";
+                btn.className = "btn btn-primary";
+                renderLiveTable();
+            }
+        }
+
+        function clearLiveTable() {
+            incomingFrames = [];
+            renderLiveTable();
+        }
+
+        function showTab(tabId) {
+            activeTab = tabId;
+            document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+
+            document.getElementById(tabId).classList.add('active');
+
+            // Find nav button
+            const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
+            const matchedBtn = navButtons.find(b => b.textContent.trim().toLowerCase().includes(
+                tabId.replace('-monitor', '').replace('live', 'podgląd').replace('analyzer', 'analizator').replace('transmitter', 'nadajnik').replace('logs', 'logi').toLowerCase()
+            ));
+            if (matchedBtn) matchedBtn.classList.add('active');
+
+            if (tabId === 'analyzer') {
+                renderAnalyzerTable();
+            }
+        }
+
+        // Transmitter controls
+        function updateTxDlc(val) {
+            document.getElementById('tx-dlc-val').textContent = val;
+            // Disable or enable byte inputs based on DLC
+            for (let i = 0; i < 8; i++) {
+                const input = document.getElementById(`db${i}`);
+                if (i < val) {
+                    input.removeAttribute('disabled');
+                    input.style.opacity = '1';
+                } else {
+                    input.setAttribute('disabled', 'true');
+                    input.style.opacity = '0.2';
+                }
+            }
+        }
+
+        // Auto move focus between data inputs
+        function setupInputNavigation() {
+            for (let i = 0; i < 8; i++) {
+                const input = document.getElementById(`db${i}`);
+                input.addEventListener('input', function () {
+                    this.value = this.value.replace(/[^0-9a-fA-F]/g, '');
+                    if (this.value.length === 2 && i < 7) {
+                        document.getElementById(`db${i + 1}`).focus();
+                    }
+                });
+                input.addEventListener('keydown', function (e) {
+                    if (e.key === 'Backspace' && this.value.length === 0 && i > 0) {
+                        const prev = document.getElementById(`db${i - 1}`);
+                        prev.focus();
+                    }
+                });
+            }
+        }
+
+        function sendCanFrame() {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Błąd: Brak połączenia WebSocket z bramką!");
+                return;
+            }
+
+            const bus = parseInt(document.getElementById('tx-bus').value);
+            const idStr = document.getElementById('tx-id').value.trim();
+            const ext = document.getElementById('tx-ext').checked;
+            const rtr = document.getElementById('tx-rtr').checked;
+            const dlc = parseInt(document.getElementById('tx-dlc').value);
+
+            const id = parseHexOrDec(idStr);
+            if (isNaN(id)) {
+                alert("Nieprawidłowy identyfikator CAN (ID)!");
+                return;
+            }
+
+            const bytes = [];
+            for (let i = 0; i < dlc; i++) {
+                const val = parseInt(document.getElementById(`db${i}`).value, 16);
+                bytes.push(isNaN(val) ? 0 : val);
+            }
+
+            const payload = {
+                t: "tx",
+                b: bus,
+                id: id,
+                ext: ext ? 1 : 0,
+                rtr: rtr ? 1 : 0,
+                dlc: dlc,
+                d: bytes
+            };
+
+            ws.send(JSON.stringify(payload));
+            console.log("Sent frame via WebSocket:", payload);
+        }
+
+        // Periodic cyclic send
+        function toggleCyclicSend() {
+            if (isCyclicSending) {
+                // Stop
+                clearInterval(cyclicSenderInterval);
+                isCyclicSending = false;
+                document.getElementById('btn-cycle').textContent = "Uruchom Wysyłanie";
+                document.getElementById('btn-cycle').className = "btn btn-primary";
+                document.getElementById('cycle-status-text').textContent = "Wysyłanie okresowe jest nieaktywne.";
+            } else {
+                // Start
+                const period = parseInt(document.getElementById('cycle-period').value);
+                if (isNaN(period) || period < 10) {
+                    alert("Okres wysyłania musi wynosić min. 10 ms!");
+                    return;
+                }
+
+                cyclicSenderInterval = setInterval(sendCanFrame, period);
+                isCyclicSending = true;
+                document.getElementById('btn-cycle').textContent = "Zatrzymaj";
+                document.getElementById('btn-cycle').className = "btn btn-danger";
+
+                const bus = parseInt(document.getElementById('tx-bus').value);
+                const busLabel = bus === 1 ? "Motor" : "Comfort";
+                const idStr = document.getElementById('tx-id').value;
+                document.getElementById('cycle-status-text').textContent =
+                    `Wysyłanie ramki 0x${parseHexOrDec(idStr).toString(16).toUpperCase()} co ${period} ms na szynę ${busLabel}...`;
+            }
+        }
+
+        // Preset logic
+        function renderPresets() {
+            const container = document.getElementById('presets-container');
+            if (presets.length === 0) {
+                container.innerHTML = `<div style="text-align:center; padding:1rem; color:var(--text-muted); font-size:0.85rem;">Brak presetów</div>`;
+                return;
+            }
+
+            container.innerHTML = presets.map((p, idx) => {
+                const dataStr = p.data.slice(0, p.dlc).join(' ');
+                const flagsStr = [p.ext ? "EXT" : "", p.rtr ? "RTR" : ""].filter(x => x).join('|') || "STD";
+                const busLabel = p.bus === 1 ? "Motor" : "Comfort";
+
+                return `<div class="preset-item">
+                    <div class="preset-info">
+                        <span class="preset-name">${p.label}</span>
+                        <span class="preset-details">Szyna: ${busLabel} | ID: 0x${p.id} [${flagsStr}] | DLC: ${p.dlc} | ${dataStr}</span>
+                    </div>
+                    <div class="preset-actions">
+                        <button class="btn btn-primary btn-sm" onclick="loadPreset(${idx})">Załaduj</button>
+                        <button class="btn btn-danger btn-sm" onclick="deletePreset(${idx})">Usuń</button>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function loadPreset(idx) {
+            const p = presets[idx];
+            document.getElementById('tx-bus').value = p.bus !== undefined ? p.bus : 0;
+            document.getElementById('tx-id').value = p.id;
+            document.getElementById('tx-ext').checked = p.ext;
+            document.getElementById('tx-rtr').checked = p.rtr;
+            document.getElementById('tx-dlc').value = p.dlc;
+            updateTxDlc(p.dlc);
+
+            for (let i = 0; i < 8; i++) {
+                document.getElementById(`db${i}`).value = p.data[i] || "00";
+            }
+        }
+
+        function deletePreset(idx) {
+            presets.splice(idx, 1);
+            localStorage.setItem('can_presets', JSON.stringify(presets));
+            renderPresets();
+        }
+
+        function saveAsPreset() {
+            const label = prompt("Wprowadź nazwę presetu:", "Preset " + (presets.length + 1));
+            if (!label) return;
+
+            const bus = parseInt(document.getElementById('tx-bus').value);
+            const id = document.getElementById('tx-id').value.trim();
+            const ext = document.getElementById('tx-ext').checked;
+            const rtr = document.getElementById('tx-rtr').checked;
+            const dlc = parseInt(document.getElementById('tx-dlc').value);
+
+            const data = [];
+            for (let i = 0; i < 8; i++) {
+                data.push(document.getElementById(`db${i}`).value);
+            }
+
+            presets.push({
+                label: label,
+                bus: bus,
+                id: id,
+                ext: ext,
+                rtr: rtr,
+                dlc: dlc,
+                data: data
+            });
+
+            localStorage.setItem('can_presets', JSON.stringify(presets));
+            renderPresets();
+        }
+
+        // Logs panel actions
+        function downloadLog() {
+            window.location.href = "/api/log";
+        }
+
+        function clearLogsOnServer() {
+            if (confirm("Czy na pewno chcesz usunąć wszystkie zapisane logi z pamięci SPIFFS?")) {
+                fetch('/api/log', { method: 'DELETE' })
+                    .then(response => response.json())
+                    .then(data => {
+                        alert("Logi zostały wyczyszczone pomyślnie.");
+                        document.getElementById('log-size-val').textContent = "0 KB";
+                    })
+                    .catch(error => {
+                        console.error('Error clearing logs:', error);
+                        alert("Błąd podczas czyszczenia logów!");
+                    });
+            }
+        }
+
+        function toggleLoggingState(enabled) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Brak połączenia!");
+                return;
+            }
+            ws.send(JSON.stringify({
+                t: "cfg",
+                logging: enabled ? 1 : 0
+            }));
+            console.log("Sent config payload. Logging:", enabled);
+        }
+
+        function toggleComfortPreviewState(enabled) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Brak połączenia!");
+                return;
+            }
+            ws.send(JSON.stringify({
+                t: "cfg",
+                comfort_preview: enabled ? 1 : 0
+            }));
+            console.log("Sent config payload. Comfort preview:", enabled);
+        }
+
+        function toggleMotorPreviewState(enabled) {
+            if (!ws || ws.readyState !== WebSocket.OPEN) {
+                alert("Brak połączenia!");
+                return;
+            }
+            ws.send(JSON.stringify({
+                t: "cfg",
+                motor_preview: enabled ? 1 : 0
+            }));
+            console.log("Sent config payload. Motor preview:", enabled);
+        }
+
+        // Lua Syntax Highlighting Engine
+        function highlightLuaCode(code) {
+            if (!code) return '';
+            const escaped = code
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;');
+
+            const tokenRegex = /(--[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|millis|delay|print|tostring|tonumber|type|math|table|string|pairs|ipairs)\b)|(==|~=|<=|>=|\.\.|[+\-*\/%=#<>])/g;
+
+            return escaped.replace(tokenRegex, (match, comment, string, number, keyword, builtin, op) => {
+                if (comment) return `<span style="color:#64748b; font-style:italic;">${comment}</span>`;
+                if (string) return `<span style="color:#ce9178;">${string}</span>`;
+                if (number) return `<span style="color:#b5cea8;">${number}</span>`;
+                if (keyword) return `<span style="color:#c586c0; font-weight:bold;">${keyword}</span>`;
+                if (builtin) return `<span style="color:#4ec9b0; font-weight:bold;">${builtin}</span>`;
+                if (op) return `<span style="color:#569cd6;">${op}</span>`;
+                return match;
+            });
+        }
+
+        function updateLuaHighlight() {
+            const textarea = document.getElementById('lua-code-editor');
+            const pre = document.getElementById('lua-highlight-layer');
+            if (textarea && pre) {
+                pre.innerHTML = highlightLuaCode(textarea.value) + '\n';
+                syncLuaScroll();
+            }
+        }
+
+        function syncLuaScroll() {
+            const textarea = document.getElementById('lua-code-editor');
+            const pre = document.getElementById('lua-highlight-layer');
+            if (textarea && pre) {
+                pre.scrollTop = textarea.scrollTop;
+                pre.scrollLeft = textarea.scrollLeft;
+            }
+        }
+
+        // Lua Console & REPL Functions
+        function appendLuaConsoleLog(msg) {
+            const consoleOut = document.getElementById('lua-console-output');
+            if (consoleOut) {
+                const ts = new Date().toLocaleTimeString();
+                consoleOut.textContent += `\n[${ts}] ${msg}`;
+                consoleOut.scrollTop = consoleOut.scrollHeight;
+            }
+        }
+
+        function clearLuaConsole() {
+            const consoleOut = document.getElementById('lua-console-output');
+            if (consoleOut) {
+                consoleOut.textContent = "[System] Konsola wyczyszczona.";
+            }
+        }
+
+        function sendLuaEval() {
+            const input = document.getElementById('lua-repl-input');
+            const code = input.value.trim();
+            if (!code) return;
+
+            fetch('/api/eval', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: code
+            })
+                .then(r => r.json())
+                .then(res => {
+                    input.value = '';
+                })
+                .catch(e => {
+                    appendLuaConsoleLog(`[Błąd Połączenia] ${e.message}`);
+                });
+        }
+
+        // Lua Script Editor Functions
+        function fetchLuaScript() {
+            fetch('/api/script')
+                .then(r => r.text())
+                .then(code => {
+                    document.getElementById('lua-code-editor').value = code;
+                    updateLuaHighlight();
+                })
+                .catch(e => console.error("Error fetching Lua script:", e));
+        }
+
+        function saveLuaScript() {
+            const code = document.getElementById('lua-code-editor').value;
+            const consoleOut = document.getElementById('lua-console-output');
+            consoleOut.textContent = "Zapisywanie i wykonanie na ESP32...";
+
+            fetch('/api/script', {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain' },
+                body: code
+            })
+                .then(r => r.json())
+                .then(res => {
+                    consoleOut.textContent = `Wynik: ${res.msg || res.status}`;
+                    alert("Skrypt został zapisany w pamięci SPIFFS i aktywowany na ESP32!");
+                })
+                .catch(e => {
+                    consoleOut.textContent = `Błąd: ${e.message}`;
+                    alert("Błąd podczas zapisywania skryptu!");
+                });
+        }
+
+        function deleteLuaScript() {
+            if (!confirm("Czy na pewno chcesz usunąć skrypt z pamięci SPIFFS?")) return;
+            const consoleOut = document.getElementById('lua-console-output');
+
+            fetch('/api/script', { method: 'DELETE' })
+                .then(r => r.json())
+                .then(res => {
+                    consoleOut.textContent = "Skrypt został usunięty z pamięci SPIFFS.";
+                    fetchLuaScript();
+                })
+                .catch(e => console.error("Error deleting script:", e));
+        }
+
+        function loadLuaTemplate() {
+            const template = `setDebug(false)
+
+local dlugieActive = false
+local speechPrevState = false
+
+local kluczykPhase = 0
+local kluczykTimer = 0
+local kluczykCooldown = 0
+
+-- Timer IDs: 1 = Mowienie (Dlugie), 2 = Kluczyk
+local function obslugaMowienie(d0, d1)
+    local isPressed = (d0 == 60 and d1 == 42)
+    if isPressed and not speechPrevState then
+        speechPrevState = true
+        dlugieActive = not dlugieActive
+        if dlugieActive then
+            startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0)
+        else
+            stopSpam(1)
+        end
+    elseif not isPressed then
+        speechPrevState = false
+    end
+end
+
+local function obslugaKluczyk(d0, d1, d2)
+    if d0 == 74 and d1 == 170 and d2 == 10 then
+        local now = millis()
+        if now > kluczykCooldown then
+            kluczykCooldown = now + 2500
+            kluczykPhase = 1
+            kluczykTimer = now + 500
+            startSpam(2, 0, 0x2C1, 3, 100, 40, 0, 0)
+        end
+    end
+end
+
+function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)
+    if bus == 0 then
+        if id == 0x5C3 then obslugaMowienie(d0, d1) end
+        if id == 0x291 then obslugaKluczyk(d0, d1, d2) end
+    end
+end
+
+function onTick(ms)
+    if kluczykPhase == 1 and ms >= kluczykTimer then
+        kluczykPhase = 2
+        kluczykTimer = ms + 500
+        startSpam(2, 0, 0x2C1, 3, 100, 20, 0, 0)
+    elseif kluczykPhase == 2 and ms >= kluczykTimer then
+        kluczykPhase = 0
+        stopSpam(2)
+    end
+end`;
+            document.getElementById('lua-code-editor').value = template;
+            updateLuaHighlight();
+        }
+
+        // Fetch initial script on load & setup Tab key handling
+        window.addEventListener('DOMContentLoaded', () => {
+            const editor = document.getElementById('lua-code-editor');
+            if (editor) {
+                editor.addEventListener('keydown', function (e) {
+                    if (e.key === 'Tab') {
+                        e.preventDefault();
+                        const start = this.selectionStart;
+                        const end = this.selectionEnd;
+                        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
+                        this.selectionStart = this.selectionEnd = start + 4;
+                        updateLuaHighlight();
+                    }
+                });
+            }
+            fetchLuaScript();
+        });
+    </script>
+</body>
+
+</html>

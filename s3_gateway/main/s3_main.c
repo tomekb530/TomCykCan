@@ -1,0 +1,75 @@
+#include "common_defs.h"
+#include "lua_engine.h"
+#include "spi_master_bridge.h"
+#include "spiffs_logger.h"
+#include "web_server.h"
+#include "wifi_manager.h"
+
+static const char *TAG = "S3_MAIN";
+
+// Global Variables Definitions
+QueueHandle_t rx_queue = NULL;
+QueueHandle_t log_queue = NULL;
+SemaphoreHandle_t log_file_mutex = NULL;
+httpd_handle_t server = NULL;
+
+bool logging_enabled = false;
+bool comfort_preview_enabled = false;
+bool motor_preview_enabled = false;
+
+void app_main(void) {
+  // Suppress verbose Wi-Fi / system logs
+  esp_log_level_set("wifi", ESP_LOG_WARN);
+  esp_log_level_set("wifi_init", ESP_LOG_WARN);
+  esp_log_level_set("net80211", ESP_LOG_WARN);
+  esp_log_level_set("pp", ESP_LOG_WARN);
+  esp_log_level_set("phy_init", ESP_LOG_WARN);
+  esp_log_level_set("esp_netif_lwip", ESP_LOG_WARN);
+  esp_log_level_set("httpd_txrx", ESP_LOG_NONE);
+  esp_log_level_set("httpd_ws", ESP_LOG_NONE);
+  esp_log_level_set("httpd", ESP_LOG_NONE);
+
+  ESP_LOGI(TAG, "Starting XIAO ESP32-S3 Dual-Core CAN Gateway & Automation Master...");
+
+  esp_err_t ret = nvs_flash_init();
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    ESP_ERROR_CHECK(nvs_flash_erase());
+    ret = nvs_flash_init();
+  }
+  ESP_ERROR_CHECK(ret);
+
+  // Create Mutex and Queues
+  log_file_mutex = xSemaphoreCreateMutex();
+  if (log_file_mutex == NULL) {
+    ESP_LOGE(TAG, "Failed to create log file mutex");
+    return;
+  }
+
+  log_queue = xQueueCreate(200, sizeof(log_message_t));
+  if (log_queue == NULL) {
+    ESP_LOGE(TAG, "Failed to create log queue");
+    return;
+  }
+
+  // 1. Initialize Network & Storage (Core 0)
+  wifi_init_ap();
+  init_spiffs();
+
+  // 2. Initialize Lua 5.4 Engine (Core 1)
+  init_lua_engine();
+
+  // 3. Initialize High-Speed SPI Master with DMA to ESP32-C6 (Core 1)
+  init_s3_spi_master();
+
+  // 4. Create Background Tasks (Core 0 for Network & Storage)
+  xTaskCreatePinnedToCore(logging_task, "logging_task", 4096, NULL, 5, NULL, 0);
+  xTaskCreatePinnedToCore(status_timer_task, "status_timer_task", 4096, NULL, 4, NULL, 0);
+
+  // 5. Start HTTP & WebSocket Web Server
+  server = start_webserver();
+  if (server) {
+    ESP_LOGI(TAG, "Web Server started successfully on port 80");
+  } else {
+    ESP_LOGE(TAG, "Failed to start Web Server");
+  }
+}
