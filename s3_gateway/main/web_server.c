@@ -1,8 +1,14 @@
 #include "web_server.h"
 #include "common_defs.h"
+#include "keyfob_comm.h"
 #include "lua_engine.h"
 #include "spi_master_bridge.h"
 #include "spiffs_logger.h"
+#include "esp_app_format.h"
+#include "esp_flash_partitions.h"
+#include "esp_ota_ops.h"
+#include "esp_partition.h"
+#include <dirent.h>
 #include <sys/statvfs.h>
 
 static const char *TAG = "S3_WEB_SERVER";
@@ -10,6 +16,172 @@ static const char *TAG = "S3_WEB_SERVER";
 // Embedded HTML file symbols from CMake
 extern const uint8_t index_html_start[] asm("_binary_index_html_start");
 extern const uint8_t index_html_end[] asm("_binary_index_html_end");
+
+// Background task for delayed restart after successful OTA
+static void delayed_restart_task(void *pvParameters) {
+  vTaskDelay(pdMS_TO_TICKS(1500));
+  ESP_LOGI(TAG, "Rebooting system now after OTA update...");
+  esp_restart();
+}
+
+// REST Handlers for OTA Firmware Update
+static esp_err_t ota_info_get_handler(httpd_req_t *req) {
+  const esp_partition_t *running = esp_ota_get_running_partition();
+  const esp_partition_t *next = esp_ota_get_next_update_partition(NULL);
+  const esp_app_desc_t *app_desc = esp_app_get_description();
+
+  char running_label[32] = "unknown";
+  uint32_t running_addr = 0, running_size = 0;
+  if (running) {
+    snprintf(running_label, sizeof(running_label), "%s", running->label);
+    running_addr = running->address;
+    running_size = running->size;
+  }
+
+  char next_label[32] = "unknown";
+  uint32_t next_addr = 0, next_size = 0;
+  if (next) {
+    snprintf(next_label, sizeof(next_label), "%s", next->label);
+    next_addr = next->address;
+    next_size = next->size;
+  }
+
+  char resp[512];
+  snprintf(resp, sizeof(resp),
+           "{\"status\":\"ok\","
+           "\"running_partition\":\"%s\","
+           "\"running_address\":\"0x%08" PRIx32 "\","
+           "\"running_size\":%" PRIu32 ","
+           "\"next_partition\":\"%s\","
+           "\"next_address\":\"0x%08" PRIx32 "\","
+           "\"next_size\":%" PRIu32 ","
+           "\"project_name\":\"%s\","
+           "\"version\":\"%s\","
+           "\"compile_date\":\"%s\","
+           "\"compile_time\":\"%s\","
+           "\"idf_ver\":\"%s\"}",
+           running_label, running_addr, running_size,
+           next_label, next_addr, next_size,
+           app_desc ? app_desc->project_name : "s3_can_gateway",
+           app_desc ? app_desc->version : "1.0",
+           app_desc ? app_desc->date : __DATE__,
+           app_desc ? app_desc->time : __TIME__,
+           app_desc ? app_desc->idf_ver : "ESP-IDF");
+
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_sendstr(req, resp);
+  return ESP_OK;
+}
+
+static esp_err_t ota_upload_post_handler(httpd_req_t *req) {
+  ESP_LOGI(TAG, "Starting OTA firmware upload (content length: %d bytes)...", req->content_len);
+
+  if (req->content_len <= 0) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Empty OTA payload");
+    return ESP_FAIL;
+  }
+
+  const esp_partition_t *update_partition = esp_ota_get_next_update_partition(NULL);
+  if (update_partition == NULL) {
+    ESP_LOGE(TAG, "Passive OTA partition not found!");
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "No passive OTA partition available");
+    return ESP_FAIL;
+  }
+
+  ESP_LOGI(TAG, "Writing OTA firmware to partition: %s (offset: 0x%08" PRIx32 ", capacity: %" PRIu32 " KB)",
+           update_partition->label, update_partition->address, update_partition->size / 1024);
+
+  if ((size_t)req->content_len > update_partition->size) {
+    ESP_LOGE(TAG, "Firmware binary size (%d bytes) exceeds partition capacity (%" PRIu32 " bytes)",
+             req->content_len, update_partition->size);
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Firmware image too large for partition");
+    return ESP_FAIL;
+  }
+
+  esp_ota_handle_t ota_handle = 0;
+  esp_err_t err = esp_ota_begin(update_partition, OTA_WITH_SEQUENTIAL_WRITES, &ota_handle);
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "esp_ota_begin failed (err: %s)", esp_err_to_name(err));
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "esp_ota_begin failed");
+    return ESP_FAIL;
+  }
+
+  char *ota_buf = malloc(4096);
+  if (!ota_buf) {
+    esp_ota_abort(ota_handle);
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Out of memory");
+    return ESP_FAIL;
+  }
+
+  int remaining = req->content_len;
+  int received = 0;
+  bool is_first_chunk = true;
+
+  while (remaining > 0) {
+    int recv_size = (remaining > 4096) ? 4096 : remaining;
+    received = httpd_req_recv(req, ota_buf, recv_size);
+    if (received <= 0) {
+      if (received == HTTPD_SOCK_ERR_TIMEOUT) {
+        continue;
+      }
+      ESP_LOGE(TAG, "OTA payload receive error (%d)", received);
+      free(ota_buf);
+      esp_ota_abort(ota_handle);
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Network error during upload");
+      return ESP_FAIL;
+    }
+
+    if (is_first_chunk) {
+      is_first_chunk = false;
+      // Basic ESP32 image check: first byte is magic 0xE9
+      if ((uint8_t)ota_buf[0] != 0xE9) {
+        ESP_LOGE(TAG, "Invalid image magic byte: 0x%02X (expected 0xE9)", (uint8_t)ota_buf[0]);
+        free(ota_buf);
+        esp_ota_abort(ota_handle);
+        httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid ESP32 binary format (Magic != 0xE9)");
+        return ESP_FAIL;
+      }
+    }
+
+    err = esp_ota_write(ota_handle, ota_buf, received);
+    if (err != ESP_OK) {
+      ESP_LOGE(TAG, "esp_ota_write failed (err: %s)", esp_err_to_name(err));
+      free(ota_buf);
+      esp_ota_abort(ota_handle);
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Flash write error");
+      return ESP_FAIL;
+    }
+
+    remaining -= received;
+  }
+
+  free(ota_buf);
+
+  err = esp_ota_end(ota_handle);
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "esp_ota_end validation failed (err: %s)", esp_err_to_name(err));
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "OTA validation failed");
+    return ESP_FAIL;
+  }
+
+  err = esp_ota_set_boot_partition(update_partition);
+  if (err != ESP_OK) {
+    ESP_LOGE(TAG, "esp_ota_set_boot_partition failed (err: %s)", esp_err_to_name(err));
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to set boot partition");
+    return ESP_FAIL;
+  }
+
+  ESP_LOGI(TAG, "OTA update successful! Next boot partition: %s (offset: 0x%08" PRIx32 "). Scheduling restart...",
+           update_partition->label, update_partition->address);
+
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_sendstr(req, "{\"status\":\"ok\",\"msg\":\"Firmware zaktualizowany pomyslnie! Restartowanie urzadzenia...\"}");
+
+  // Schedule restart in background task
+  xTaskCreate(delayed_restart_task, "delayed_restart", 2048, NULL, 5, NULL);
+
+  return ESP_OK;
+}
 
 // REST Handlers for Lua Scripts
 static esp_err_t script_get_handler(httpd_req_t *req) {
@@ -91,6 +263,252 @@ static esp_err_t script_eval_handler(httpd_req_t *req) {
   httpd_resp_set_type(req, "application/json");
   httpd_resp_sendstr(req, "{\"status\":\"ok\"}");
   return ESP_OK;
+}
+
+// Helper to extract query parameter value (e.g. ?name=filename)
+static bool get_query_param(httpd_req_t *req, const char *param_name, char *out_val, size_t max_len) {
+  size_t qlen = httpd_req_get_url_query_len(req);
+  if (qlen == 0 || qlen > 256) return false;
+  char qbuf[256];
+  if (httpd_req_get_url_query_str(req, qbuf, sizeof(qbuf)) != ESP_OK) return false;
+  if (httpd_query_key_value(qbuf, param_name, out_val, max_len) != ESP_OK) return false;
+  return true;
+}
+
+// REST: GET /api/files (List all files in SPIFFS with disk usage stats)
+static esp_err_t files_list_get_handler(httpd_req_t *req) {
+  if (!spiffs_initialized) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "SPIFFS not initialized");
+    return ESP_FAIL;
+  }
+
+  size_t total = 0, used = 0;
+  esp_spiffs_info(NULL, &total, &used);
+
+  DIR *dir = opendir("/spiffs");
+  if (!dir) {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to open SPIFFS directory");
+    return ESP_FAIL;
+  }
+
+  cJSON *root = cJSON_CreateObject();
+  cJSON_AddStringToObject(root, "status", "ok");
+  cJSON_AddNumberToObject(root, "total", (double)total);
+  cJSON_AddNumberToObject(root, "used", (double)used);
+  cJSON_AddNumberToObject(root, "free", (double)(total > used ? total - used : 0));
+
+  cJSON *files_arr = cJSON_CreateArray();
+
+  struct dirent *entry;
+  while ((entry = readdir(dir)) != NULL) {
+    if (entry->d_type == DT_DIR) continue;
+    char full_path[300];
+    snprintf(full_path, sizeof(full_path), "/spiffs/%s", entry->d_name);
+    struct stat st;
+    size_t fsize = 0;
+    if (stat(full_path, &st) == 0) {
+      fsize = st.st_size;
+    }
+    cJSON *item = cJSON_CreateObject();
+    cJSON_AddStringToObject(item, "name", entry->d_name);
+    cJSON_AddNumberToObject(item, "size", (double)fsize);
+    cJSON_AddItemToArray(files_arr, item);
+  }
+  closedir(dir);
+
+  cJSON_AddItemToObject(root, "files", files_arr);
+
+  char *json_str = cJSON_PrintUnformatted(root);
+  cJSON_Delete(root);
+
+  httpd_resp_set_type(req, "application/json");
+  if (json_str) {
+    httpd_resp_sendstr(req, json_str);
+    free(json_str);
+  } else {
+    httpd_resp_sendstr(req, "{\"status\":\"error\"}");
+  }
+  return ESP_OK;
+}
+
+// REST: GET /api/file (Download or Preview file from SPIFFS)
+static esp_err_t file_get_handler(httpd_req_t *req) {
+  char filename[64] = {0};
+  if (!get_query_param(req, "name", filename, sizeof(filename)) || strlen(filename) == 0) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Missing filename parameter");
+    return ESP_FAIL;
+  }
+
+  // Security sanitize: prevent path traversal
+  if (strstr(filename, "..") != NULL || strchr(filename, '/') != NULL || strchr(filename, '\\') != NULL) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid filename");
+    return ESP_FAIL;
+  }
+
+  char full_path[300];
+  snprintf(full_path, sizeof(full_path), "/spiffs/%s", filename);
+
+  if (log_file_mutex) {
+    if (xSemaphoreTake(log_file_mutex, pdMS_TO_TICKS(2000)) != pdTRUE) {
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "File busy");
+      return ESP_FAIL;
+    }
+  }
+
+  FILE *f = fopen(full_path, "r");
+  if (!f) {
+    if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "File not found");
+    return ESP_FAIL;
+  }
+
+  // Check if download header requested
+  char dl_param[8] = {0};
+  if (get_query_param(req, "dl", dl_param, sizeof(dl_param)) && strcmp(dl_param, "1") == 0) {
+    char disp_hdr[128];
+    snprintf(disp_hdr, sizeof(disp_hdr), "attachment; filename=\"%s\"", filename);
+    httpd_resp_set_hdr(req, "Content-Disposition", disp_hdr);
+  }
+
+  // Set Content-Type based on extension
+  if (strstr(filename, ".csv")) {
+    httpd_resp_set_type(req, "text/csv");
+  } else if (strstr(filename, ".lua") || strstr(filename, ".txt")) {
+    httpd_resp_set_type(req, "text/plain; charset=utf-8");
+  } else if (strstr(filename, ".json")) {
+    httpd_resp_set_type(req, "application/json");
+  } else {
+    httpd_resp_set_type(req, "application/octet-stream");
+  }
+
+  char chunk[1024];
+  size_t read_bytes;
+  esp_err_t ret = ESP_OK;
+
+  while ((read_bytes = fread(chunk, 1, sizeof(chunk), f)) > 0) {
+    if (httpd_resp_send_chunk(req, chunk, read_bytes) != ESP_OK) {
+      ret = ESP_FAIL;
+      break;
+    }
+  }
+  fclose(f);
+  if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+
+  httpd_resp_send_chunk(req, NULL, 0);
+  return ret;
+}
+
+// REST: POST /api/file/upload (Upload file to SPIFFS)
+static esp_err_t file_upload_post_handler(httpd_req_t *req) {
+  char filename[64] = {0};
+  if (!get_query_param(req, "name", filename, sizeof(filename)) || strlen(filename) == 0) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Missing filename parameter");
+    return ESP_FAIL;
+  }
+
+  if (strstr(filename, "..") != NULL || strchr(filename, '/') != NULL || strchr(filename, '\\') != NULL) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid filename");
+    return ESP_FAIL;
+  }
+
+  char full_path[300];
+  snprintf(full_path, sizeof(full_path), "/spiffs/%s", filename);
+
+  if (log_file_mutex) {
+    if (xSemaphoreTake(log_file_mutex, pdMS_TO_TICKS(2000)) != pdTRUE) {
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "File system busy");
+      return ESP_FAIL;
+    }
+  }
+
+  FILE *f = fopen(full_path, "w");
+  if (!f) {
+    if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Failed to create file");
+    return ESP_FAIL;
+  }
+
+  int total_len = req->content_len;
+  int remaining = total_len;
+  char chunk[1024];
+  int cur_len = 0;
+
+  while (remaining > 0) {
+    int to_read = (remaining > (int)sizeof(chunk)) ? (int)sizeof(chunk) : remaining;
+    int received = httpd_req_recv(req, chunk, to_read);
+    if (received <= 0) {
+      if (received == HTTPD_SOCK_ERR_TIMEOUT) continue;
+      fclose(f);
+      unlink(full_path);
+      if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Upload stream failed");
+      return ESP_FAIL;
+    }
+    fwrite(chunk, 1, received, f);
+    remaining -= received;
+    cur_len += received;
+  }
+
+  fclose(f);
+  if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+
+  ESP_LOGI(TAG, "Uploaded file %s to SPIFFS (%d bytes)", full_path, cur_len);
+  httpd_resp_set_type(req, "application/json");
+  char resp[256];
+  snprintf(resp, sizeof(resp), "{\"status\":\"ok\",\"msg\":\"Plik %s zapisany pomyslnie\",\"size\":%d}", filename, cur_len);
+  httpd_resp_sendstr(req, resp);
+  return ESP_OK;
+}
+
+// REST: DELETE /api/file (Delete file from SPIFFS)
+static esp_err_t file_delete_handler(httpd_req_t *req) {
+  char filename[64] = {0};
+  if (!get_query_param(req, "name", filename, sizeof(filename)) || strlen(filename) == 0) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Missing filename parameter");
+    return ESP_FAIL;
+  }
+
+  if (strstr(filename, "..") != NULL || strchr(filename, '/') != NULL || strchr(filename, '\\') != NULL) {
+    httpd_resp_send_err(req, HTTPD_400_BAD_REQUEST, "Invalid filename");
+    return ESP_FAIL;
+  }
+
+  char full_path[300];
+  snprintf(full_path, sizeof(full_path), "/spiffs/%s", filename);
+
+  if (log_file_mutex) {
+    if (xSemaphoreTake(log_file_mutex, pdMS_TO_TICKS(2000)) != pdTRUE) {
+      httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "File busy");
+      return ESP_FAIL;
+    }
+  }
+
+  if (unlink(full_path) != 0) {
+    if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+    httpd_resp_send_err(req, HTTPD_404_NOT_FOUND, "File not found or cannot delete");
+    return ESP_FAIL;
+  }
+
+  if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+
+  ESP_LOGI(TAG, "Deleted file %s from SPIFFS", full_path);
+  httpd_resp_set_type(req, "application/json");
+  httpd_resp_sendstr(req, "{\"status\":\"ok\",\"msg\":\"Plik usuniety\"}");
+  return ESP_OK;
+}
+
+// REST: POST /api/files/format (Format SPIFFS)
+static esp_err_t files_format_post_handler(httpd_req_t *req) {
+  ESP_LOGW(TAG, "HTTP POST /api/files/format requested");
+  esp_err_t err = spiffs_format_fs();
+  httpd_resp_set_type(req, "application/json");
+  if (err == ESP_OK) {
+    httpd_resp_sendstr(req, "{\"status\":\"ok\",\"msg\":\"Pamięć SPIFFS sformatowana pomyślnie\"}");
+    return ESP_OK;
+  } else {
+    httpd_resp_send_err(req, HTTPD_500_INTERNAL_SERVER_ERROR, "Format failed");
+    return ESP_FAIL;
+  }
 }
 
 // Thread-safe WebSocket Async Broadcast
@@ -321,8 +739,9 @@ httpd_handle_t start_webserver(void) {
   config.open_fn = NULL;
   config.lru_purge_enable = true;
   config.stack_size = 12288;
+  config.max_uri_handlers = 24;
 
-  ESP_LOGI(TAG, "Starting Web Server on ESP32-S3...");
+  ESP_LOGI(TAG, "Starting Web Server on ESP32-S3 (max_uri_handlers: %d)...", config.max_uri_handlers);
   if (httpd_start(&server_hdl, &config) == ESP_OK) {
     httpd_uri_t root_uri = {.uri = "/", .method = HTTP_GET, .handler = root_get_handler, .user_ctx = NULL};
     httpd_register_uri_handler(server_hdl, &root_uri);
@@ -345,6 +764,27 @@ httpd_handle_t start_webserver(void) {
     httpd_uri_t script_eval_uri = {.uri = "/api/eval", .method = HTTP_POST, .handler = script_eval_handler, .user_ctx = NULL};
     httpd_register_uri_handler(server_hdl, &script_eval_uri);
 
+    httpd_uri_t ota_info_uri = {.uri = "/api/ota/info", .method = HTTP_GET, .handler = ota_info_get_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &ota_info_uri);
+
+    httpd_uri_t ota_upload_uri = {.uri = "/api/ota/upload", .method = HTTP_POST, .handler = ota_upload_post_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &ota_upload_uri);
+
+    httpd_uri_t files_list_uri = {.uri = "/api/files", .method = HTTP_GET, .handler = files_list_get_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &files_list_uri);
+
+    httpd_uri_t file_get_uri = {.uri = "/api/file", .method = HTTP_GET, .handler = file_get_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &file_get_uri);
+
+    httpd_uri_t file_upload_uri = {.uri = "/api/file/upload", .method = HTTP_POST, .handler = file_upload_post_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &file_upload_uri);
+
+    httpd_uri_t file_del_uri = {.uri = "/api/file", .method = HTTP_DELETE, .handler = file_delete_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &file_del_uri);
+
+    httpd_uri_t files_format_uri = {.uri = "/api/files/format", .method = HTTP_POST, .handler = files_format_post_handler, .user_ctx = NULL};
+    httpd_register_uri_handler(server_hdl, &files_format_uri);
+
     httpd_uri_t ws_uri = {.uri = "/ws", .method = HTTP_GET, .handler = ws_handler, .user_ctx = NULL, .is_websocket = true};
     httpd_register_uri_handler(server_hdl, &ws_uri);
 
@@ -366,10 +806,15 @@ void status_timer_task(void *pvParameters) {
         }
       }
 
-      char status_payload[768];
+      uint32_t kf_last_seen = 0;
+      int8_t kf_rssi = 0;
+      bool kf_online = keyfob_comm_is_online(&kf_last_seen, &kf_rssi);
+
+      char status_payload[850];
       snprintf(status_payload, sizeof(status_payload),
                "{\"t\":\"sys\",\"wifi\":1,\"spi_online\":%d,\"spi_ping_us\":%lu,\"spiffs_used\":%u,\"spiffs_total\":%"
                "u,\"logging\":%d,\"comfort_preview\":%d,\"motor_preview\":%d,\"lua_enabled\":%d,\"lua_status\":\"%s\","
+               "\"keyfob_online\":%d,\"keyfob_rssi\":%d,\"keyfob_last_seen\":%" PRIu32 ","
                "\"buses\":["
                "{\"id\":0,\"tx_cnt\":%lu,\"rx_cnt\":%lu,\"tx_err\":%lu,\"rx_err\":%lu,\"twai_sta\":0},"
                "{\"id\":1,\"tx_cnt\":%lu,\"rx_cnt\":%lu,\"tx_err\":%lu,\"rx_err\":%lu,\"twai_sta\":0}"
@@ -379,6 +824,7 @@ void status_timer_task(void *pvParameters) {
                logging_enabled ? 1 : 0, comfort_preview_enabled ? 1 : 0,
                motor_preview_enabled ? 1 : 0,
                lua_engine_enabled ? 1 : 0, lua_last_status,
+               kf_online ? 1 : 0, (int)kf_rssi, kf_last_seen,
                (unsigned long)tx_count_comfort, (unsigned long)rx_count_comfort,
                (unsigned long)tx_err_comfort, (unsigned long)rx_err_comfort,
                (unsigned long)tx_count_motor, (unsigned long)rx_count_motor,

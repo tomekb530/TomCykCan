@@ -1898,25 +1898,65 @@
             console.log("Sent config payload. Motor preview:", enabled);
         }
 
-        // Lua Syntax Highlighting Engine
+        // Lua Syntax Highlighting Engine (VS Code Dark+ style)
+        function escapeHtmlForLua(str) {
+            return str.replace(/&/g, '&amp;')
+                      .replace(/</g, '&lt;')
+                      .replace(/>/g, '&gt;')
+                      .replace(/"/g, '&quot;');
+        }
+
         function highlightLuaCode(code) {
             if (!code) return '';
-            const escaped = code
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
 
-            const tokenRegex = /(--[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|millis|delay|print|tostring|tonumber|type|math|table|string|pairs|ipairs)\b)|(==|~=|<=|>=|\.\.|[+\-*\/%=#<>])/g;
+            // Regex tokenizer operating directly on raw Lua code
+            const tokenRegex = /(--\[\[[\s\S]*?\]\]|--[^\n]*)|(\[\[[\s\S]*?\]\]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b0x[0-9a-fA-F]+(?:\.[0-9a-fA-F]+)?(?:[pP][+-]?\d+)?\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(\b(?:true|false|nil)\b)|(\b(?:and|break|do|else|elseif|end|for|function|goto|if|in|local|not|or|repeat|return|then|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|stopAllSpam|millis|delay|setDebug|setLed|setLED|ledColor|keyFobStatus|setKeyFob|reboot)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io)\.([a-zA-Z0-9_]+)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io|print|tostring|tonumber|type|assert|error|select|pcall|xpcall|pairs|ipairs|next|rawget|rawset|rawlen|rawequal|setmetatable|getmetatable|collectgarbage|require|warn)\b)|(==|~=|<=|>=|>>|<<|\/\/|\.\.\.|\.\.|[+\-*\/%=#<>~|^&:])|([a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/g;
 
-            return escaped.replace(tokenRegex, (match, comment, string, number, keyword, builtin, op) => {
-                if (comment) return `<span style="color:#64748b; font-style:italic;">${comment}</span>`;
-                if (string) return `<span style="color:#ce9178;">${string}</span>`;
-                if (number) return `<span style="color:#b5cea8;">${number}</span>`;
-                if (keyword) return `<span style="color:#c586c0; font-weight:bold;">${keyword}</span>`;
-                if (builtin) return `<span style="color:#4ec9b0; font-weight:bold;">${builtin}</span>`;
-                if (op) return `<span style="color:#569cd6;">${op}</span>`;
-                return match;
-            });
+            let lastIndex = 0;
+            let result = '';
+            let match;
+
+            while ((match = tokenRegex.exec(code)) !== null) {
+                if (match.index > lastIndex) {
+                    result += escapeHtmlForLua(code.substring(lastIndex, match.index));
+                }
+                lastIndex = tokenRegex.lastIndex;
+
+                const [fullMatch, comment, string, number, boolNil, keyword, gatewayBuiltin, moduleMethodFull, moduleMethodName, stdGlobal, op, funcCall] = match;
+
+                if (comment) {
+                    result += `<span style="color:#6a9955; font-style:italic;">${escapeHtmlForLua(comment)}</span>`;
+                } else if (string) {
+                    result += `<span style="color:#ce9178;">${escapeHtmlForLua(string)}</span>`;
+                } else if (number) {
+                    result += `<span style="color:#b5cea8;">${escapeHtmlForLua(number)}</span>`;
+                } else if (boolNil) {
+                    result += `<span style="color:#569cd6; font-weight:bold;">${escapeHtmlForLua(boolNil)}</span>`;
+                } else if (keyword) {
+                    result += `<span style="color:#c586c0; font-weight:bold;">${escapeHtmlForLua(keyword)}</span>`;
+                } else if (gatewayBuiltin) {
+                    result += `<span style="color:#4ec9b0; font-weight:bold;">${escapeHtmlForLua(gatewayBuiltin)}</span>`;
+                } else if (moduleMethodFull) {
+                    const dotIndex = moduleMethodFull.indexOf('.');
+                    const mod = moduleMethodFull.substring(0, dotIndex);
+                    const fn = moduleMethodFull.substring(dotIndex + 1);
+                    result += `<span style="color:#4ec9b0; font-weight:600;">${escapeHtmlForLua(mod)}</span>.<span style="color:#dcdcaa; font-weight:600;">${escapeHtmlForLua(fn)}</span>`;
+                } else if (stdGlobal) {
+                    result += `<span style="color:#dcdcaa; font-weight:600;">${escapeHtmlForLua(stdGlobal)}</span>`;
+                } else if (op) {
+                    result += `<span style="color:#9cdcfe;">${escapeHtmlForLua(op)}</span>`;
+                } else if (funcCall) {
+                    result += `<span style="color:#dcdcaa;">${escapeHtmlForLua(funcCall)}</span>`;
+                } else {
+                    result += escapeHtmlForLua(fullMatch);
+                }
+            }
+
+            if (lastIndex < code.length) {
+                result += escapeHtmlForLua(code.substring(lastIndex));
+            }
+
+            return result;
         }
 
         function updateLuaHighlight() {
@@ -1937,160 +1977,110 @@
             }
         }
 
-        // Lua Console & REPL Functions
-        function appendLuaConsoleLog(msg) {
-            const consoleOut = document.getElementById('lua-console-output');
-            if (consoleOut) {
-                const ts = new Date().toLocaleTimeString();
-                consoleOut.textContent += `\n[${ts}] ${msg}`;
-                consoleOut.scrollTop = consoleOut.scrollHeight;
-            }
-        }
+        function bindCodeEditorKeyHandlers(editor, onUpdate) {
+            if (!editor) return;
 
-        function clearLuaConsole() {
-            const consoleOut = document.getElementById('lua-console-output');
-            if (consoleOut) {
-                consoleOut.textContent = "[System] Konsola wyczyszczona.";
-            }
-        }
+            editor.addEventListener('keydown', function (e) {
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const val = this.value;
+                    const start = this.selectionStart;
+                    const end = this.selectionEnd;
 
-        function sendLuaEval() {
-            const input = document.getElementById('lua-repl-input');
-            const code = input.value.trim();
-            if (!code) return;
+                    if (!e.shiftKey) {
+                        // TAB: Indent
+                        if (start === end) {
+                            // Single cursor without selection: insert 4 spaces
+                            const insertSpaces = "    ";
+                            this.setRangeText(insertSpaces, start, end, 'end');
+                        } else {
+                            // Block / Multi-line selection: indent all affected lines
+                            let effectiveEnd = end;
+                            if (effectiveEnd > start && val[effectiveEnd - 1] === '\n') {
+                                effectiveEnd--;
+                            }
 
-            fetch('/api/eval', {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain' },
-                body: code
-            })
-                .then(r => r.json())
-                .then(res => {
-                    input.value = '';
-                })
-                .catch(e => {
-                    appendLuaConsoleLog(`[Błąd Połączenia] ${e.message}`);
-                });
-        }
+                            const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+                            let lineEnd = val.indexOf('\n', effectiveEnd);
+                            if (lineEnd === -1) lineEnd = val.length;
 
-        // Lua Script Editor Functions
-        function fetchLuaScript() {
-            fetch('/api/script')
-                .then(r => r.text())
-                .then(code => {
-                    document.getElementById('lua-code-editor').value = code;
-                    updateLuaHighlight();
-                })
-                .catch(e => console.error("Error fetching Lua script:", e));
-        }
+                            const block = val.substring(lineStart, lineEnd);
+                            const lines = block.split('\n');
+                            const indented = lines.map(line => '    ' + line).join('\n');
 
-        function saveLuaScript() {
-            const code = document.getElementById('lua-code-editor').value;
-            const consoleOut = document.getElementById('lua-console-output');
-            consoleOut.textContent = "Zapisywanie i wykonanie na ESP32...";
+                            this.setRangeText(indented, lineStart, lineEnd, 'preserve');
+                            this.selectionStart = start + 4;
+                            this.selectionEnd = end + (lines.length * 4);
+                        }
+                    } else {
+                        // SHIFT + TAB: Outdent
+                        let effectiveEnd = end;
+                        if (effectiveEnd > start && val[effectiveEnd - 1] === '\n') {
+                            effectiveEnd--;
+                        }
 
-            fetch('/api/script', {
-                method: 'POST',
-                headers: { 'Content-Type': 'text/plain' },
-                body: code
-            })
-                .then(r => r.json())
-                .then(res => {
-                    consoleOut.textContent = `Wynik: ${res.msg || res.status}`;
-                    alert("Skrypt został zapisany w pamięci SPIFFS i aktywowany na ESP32!");
-                })
-                .catch(e => {
-                    consoleOut.textContent = `Błąd: ${e.message}`;
-                    alert("Błąd podczas zapisywania skryptu!");
-                });
-        }
+                        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+                        let lineEnd = val.indexOf('\n', effectiveEnd);
+                        if (lineEnd === -1) lineEnd = val.length;
 
-        function deleteLuaScript() {
-            if (!confirm("Czy na pewno chcesz usunąć skrypt z pamięci SPIFFS?")) return;
-            const consoleOut = document.getElementById('lua-console-output');
+                        const block = val.substring(lineStart, lineEnd);
+                        const lines = block.split('\n');
 
-            fetch('/api/script', { method: 'DELETE' })
-                .then(r => r.json())
-                .then(res => {
-                    consoleOut.textContent = "Skrypt został usunięty z pamięci SPIFFS.";
-                    fetchLuaScript();
-                })
-                .catch(e => console.error("Error deleting script:", e));
-        }
+                        let removedFirstLine = 0;
+                        let totalRemoved = 0;
 
-        function loadLuaTemplate() {
-            const template = `setDebug(false)
+                        const outdented = lines.map((line, idx) => {
+                            let spacesToRemove = 0;
+                            if (line.startsWith('    ')) spacesToRemove = 4;
+                            else if (line.startsWith('\t')) spacesToRemove = 1;
+                            else {
+                                const m = line.match(/^ +/);
+                                if (m) spacesToRemove = Math.min(m[0].length, 4);
+                            }
 
-local dlugieActive = false
-local speechPrevState = false
+                            if (spacesToRemove > 0) {
+                                if (idx === 0) removedFirstLine = spacesToRemove;
+                                totalRemoved += spacesToRemove;
+                                return line.substring(spacesToRemove);
+                            }
+                            return line;
+                        }).join('\n');
 
-local kluczykPhase = 0
-local kluczykTimer = 0
-local kluczykCooldown = 0
+                        this.setRangeText(outdented, lineStart, lineEnd, 'preserve');
+                        this.selectionStart = Math.max(lineStart, start - removedFirstLine);
+                        this.selectionEnd = Math.max(lineStart, end - totalRemoved);
+                    }
 
--- Timer IDs: 1 = Mowienie (Dlugie), 2 = Kluczyk
-local function obslugaMowienie(d0, d1)
-    local isPressed = (d0 == 60 and d1 == 42)
-    if isPressed and not speechPrevState then
-        speechPrevState = true
-        dlugieActive = not dlugieActive
-        if dlugieActive then
-            startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0)
-        else
-            stopSpam(1)
-        end
-    elseif not isPressed then
-        speechPrevState = false
-    end
-end
+                    if (typeof onUpdate === 'function') onUpdate();
+                } else if (e.key === 'Enter') {
+                    // Smart auto-indentation on Enter
+                    const val = this.value;
+                    const start = this.selectionStart;
+                    const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+                    const currentLine = val.substring(lineStart, start);
+                    const indentMatch = currentLine.match(/^[ \t]*/);
+                    let indent = indentMatch ? indentMatch[0] : '';
 
-local function obslugaKluczyk(d0, d1, d2)
-    if d0 == 74 and d1 == 170 and d2 == 10 then
-        local now = millis()
-        if now > kluczykCooldown then
-            kluczykCooldown = now + 2500
-            kluczykPhase = 1
-            kluczykTimer = now + 500
-            startSpam(2, 0, 0x2C1, 3, 100, 40, 0, 0)
-        end
-    end
-end
+                    const trimmed = currentLine.trim();
+                    if (/(?:\b(?:then|do|repeat|else|elseif)\b|\bfunction\s*\(.*\))\s*$/.test(trimmed) || /\{\s*$/.test(trimmed)) {
+                        indent += '    ';
+                    }
 
-function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)
-    if bus == 0 then
-        if id == 0x5C3 then obslugaMowienie(d0, d1) end
-        if id == 0x291 then obslugaKluczyk(d0, d1, d2) end
-    end
-end
-
-function onTick(ms)
-    if kluczykPhase == 1 and ms >= kluczykTimer then
-        kluczykPhase = 2
-        kluczykTimer = ms + 500
-        startSpam(2, 0, 0x2C1, 3, 100, 20, 0, 0)
-    elseif kluczykPhase == 2 and ms >= kluczykTimer then
-        kluczykPhase = 0
-        stopSpam(2)
-    end
-end`;
-            document.getElementById('lua-code-editor').value = template;
-            updateLuaHighlight();
+                    if (indent.length > 0) {
+                        e.preventDefault();
+                        const insertText = '\n' + indent;
+                        this.setRangeText(insertText, start, this.selectionEnd, 'end');
+                        if (typeof onUpdate === 'function') onUpdate();
+                    }
+                }
+            });
         }
 
         // Fetch initial script on load & setup Tab key handling
         window.addEventListener('DOMContentLoaded', () => {
             const editor = document.getElementById('lua-code-editor');
             if (editor) {
-                editor.addEventListener('keydown', function (e) {
-                    if (e.key === 'Tab') {
-                        e.preventDefault();
-                        const start = this.selectionStart;
-                        const end = this.selectionEnd;
-                        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
-                        this.selectionStart = this.selectionEnd = start + 4;
-                        updateLuaHighlight();
-                    }
-                });
+                bindCodeEditorKeyHandlers(editor, updateLuaHighlight);
             }
             fetchLuaScript();
         });

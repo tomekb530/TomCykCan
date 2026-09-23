@@ -1,4 +1,6 @@
 #include "common_defs.h"
+#include "esp_ota_ops.h"
+#include "keyfob_comm.h"
 #include "lua_engine.h"
 #include "spi_master_bridge.h"
 #include "spiffs_logger.h"
@@ -6,6 +8,11 @@
 #include "wifi_manager.h"
 
 static const char *TAG = "S3_MAIN";
+
+static void on_keyfob_event_rx(const char *event_name, const char *payload_json, int rssi) {
+  ESP_LOGI(TAG, "[KeyFob Link] Received Event: '%s' (RSSI: %d dBm) -> Dispatching to Lua", event_name, rssi);
+  process_keyfob_event_in_lua(event_name, payload_json);
+}
 
 // Global Variables Definitions
 QueueHandle_t rx_queue = NULL;
@@ -31,6 +38,20 @@ void app_main(void) {
 
   ESP_LOGI(TAG, "Starting XIAO ESP32-S3 Dual-Core CAN Gateway & Automation Master...");
 
+  // Validate running OTA partition state
+  const esp_partition_t *running = esp_ota_get_running_partition();
+  if (running) {
+    ESP_LOGI(TAG, "Running firmware partition: %s (offset: 0x%08" PRIx32 ", size: %" PRIu32 " KB)",
+             running->label, running->address, running->size / 1024);
+    esp_ota_img_states_t ota_state;
+    if (esp_ota_get_state_partition(running, &ota_state) == ESP_OK) {
+      if (ota_state == ESP_OTA_IMG_PENDING_VERIFY) {
+        ESP_LOGI(TAG, "First successful boot of new OTA firmware! Validating image & canceling rollback...");
+        esp_ota_mark_app_valid_cancel_rollback();
+      }
+    }
+  }
+
   esp_err_t ret = nvs_flash_init();
   if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
     ESP_ERROR_CHECK(nvs_flash_erase());
@@ -53,6 +74,7 @@ void app_main(void) {
 
   // 1. Initialize Network & Storage (Core 0)
   wifi_init_ap();
+  init_keyfob_comm(on_keyfob_event_rx);
   init_spiffs();
 
   // 2. Initialize Lua 5.4 Engine (Core 1)

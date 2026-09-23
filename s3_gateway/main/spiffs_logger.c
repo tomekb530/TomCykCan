@@ -18,7 +18,7 @@ void init_spiffs(void) {
     esp_vfs_spiffs_conf_t conf = {
         .base_path = "/spiffs",
         .partition_label = NULL,
-        .max_files = 5,
+        .max_files = 10,
         .format_if_mount_failed = true
     };
 
@@ -49,6 +49,27 @@ void init_spiffs(void) {
         fclose(f);
         spiffs_initialized = true;
     }
+}
+
+esp_err_t spiffs_format_fs(void) {
+    if (log_file_mutex) {
+        if (xSemaphoreTake(log_file_mutex, pdMS_TO_TICKS(3000)) != pdTRUE) {
+            return ESP_ERR_TIMEOUT;
+        }
+    }
+    ESP_LOGW(TAG, "Formatting SPIFFS partition...");
+    esp_vfs_spiffs_unregister(NULL);
+    esp_err_t err = esp_spiffs_format(NULL);
+    esp_vfs_spiffs_conf_t conf = {
+        .base_path = "/spiffs",
+        .partition_label = NULL,
+        .max_files = 10,
+        .format_if_mount_failed = true
+    };
+    esp_err_t reg_err = esp_vfs_spiffs_register(&conf);
+    spiffs_initialized = (reg_err == ESP_OK);
+    if (log_file_mutex) xSemaphoreGive(log_file_mutex);
+    return (err == ESP_OK && reg_err == ESP_OK) ? ESP_OK : ESP_FAIL;
 }
 
 void flush_log_buffer(void) {

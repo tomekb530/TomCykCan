@@ -708,6 +708,11 @@
             z-index: 2;
             resize: none;
         }
+
+        .code-editor-container textarea::selection {
+            background: rgba(0, 229, 255, 0.35);
+            color: transparent;
+        }
     </style>
 </head>
 
@@ -728,6 +733,10 @@
             </div>
         </div>
         <div style="display: flex; gap: 0.75rem; align-items: center;">
+            <div class="status-badge" id="keyfob-badge" style="border-color: rgba(255, 255, 255, 0.1);">
+                <span id="keyfob-dot" class="status-dot"></span>
+                <span id="keyfob-text">Pilot: Oczekiwanie...</span>
+            </div>
             <div class="status-badge" id="c6-bridge-badge" style="border-color: rgba(255, 255, 255, 0.1);">
                 <span id="c6-dot" class="status-dot"></span>
                 <span id="c6-bridge-text">Mostek C6: Sprawdzanie...</span>
@@ -780,6 +789,18 @@
                     <path d="M16 18l6-6-6-6M8 6l-6 6 6 6"></path>
                 </svg>
                 Skrypty Lua
+            </button>
+            <button class="nav-btn" onclick="showTab('file-manager')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"></path>
+                </svg>
+                Pliki SPIFFS
+            </button>
+            <button class="nav-btn" onclick="showTab('ota-update')">
+                <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                    <path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path>
+                </svg>
+                Aktualizacja OTA
             </button>
         </nav>
 
@@ -895,6 +916,26 @@
                         <div
                             style="font-size:0.8rem; color:var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
                             Status łącza: <span id="c6-bridge-substatus" style="color:var(--neon-green)">Aktywne</span>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                            <span>Pilot: ESP-NOW S3</span>
+                            <span class="badge" id="keyfob-card-state" style="color:var(--neon-pink)">OFFLINE</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                            Szyfrowanie AES-128 | Kanał 1
+                        </div>
+                        <div style="margin-bottom: 0.5rem;">
+                            <div style="font-size:0.85rem; color:var(--text-muted)">Siła sygnału (RSSI):</div>
+                            <div class="font-mono" id="keyfob-rssi-val"
+                                style="color:var(--neon-blue); font-weight:bold; font-size:1.4rem;">-- dBm</div>
+                        </div>
+                        <div
+                            style="font-size:0.8rem; color:var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
+                            Ostatni pakiet: <span id="keyfob-last-seen-val" style="color:var(--text-muted)">Nigdy</span>
                         </div>
                     </div>
                 </div>
@@ -1230,6 +1271,205 @@
                     </div>
                 </div>
             </div>
+
+            <!-- TAB: OTA UPDATE (A/B) -->
+            <div id="ota-update" class="tab-panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem;">
+                    <h2>Aktualizacja Oprogramowania (OTA A/B)</h2>
+                    <button class="btn btn-sm" onclick="loadOtaInfo()">
+                        <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:4px;">
+                            <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                        </svg>
+                        Odśwież Informacje
+                    </button>
+                </div>
+
+                <div class="grid-layout" style="grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); margin-bottom:1.5rem;">
+                    <!-- Status Partycji i Wersji -->
+                    <div class="card">
+                        <div class="card-title" style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.75rem;">
+                            <span>Status Partycji A/B</span>
+                            <span class="badge" id="ota-running-slot-badge" style="color:var(--neon-green)">SLOT A (ota_0)</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Aktywny slot (Running):</span>
+                            <span class="font-mono" id="ota-running-partition-val" style="color:var(--neon-blue); font-weight:bold;">ota_0</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Docelowy slot (Target OTA):</span>
+                            <span class="font-mono" id="ota-next-partition-val" style="color:var(--neon-purple); font-weight:bold;">ota_1</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Pojemność slotu:</span>
+                            <span class="font-mono" id="ota-slot-size-val">1280 KB (1.25 MB)</span>
+                        </div>
+                        <div style="border-top:1px solid var(--border-color); margin-top:0.75rem; padding-top:0.75rem;">
+                            <div style="font-size:0.8rem; color:var(--text-muted); line-height:1.4;">
+                                Bezpieczny schemat A/B: Nowy firmware jest wgrywany na nieaktywny slot. Jeśli bootowanie się nie powiedzie, bootloader automatycznie wraca do działającej wersji.
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Informacje o kompilacji -->
+                    <div class="card">
+                        <div class="card-title" style="margin-bottom:0.75rem;">Zainstalowany Firmware</div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Projekt:</span>
+                            <span class="font-mono" id="ota-project-name" style="color:var(--text-primary); font-weight:600;">s3_can_gateway</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Wersja:</span>
+                            <span class="font-mono" id="ota-app-version" style="color:var(--neon-green); font-weight:bold;">v1.0.0</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Data kompilacji:</span>
+                            <span class="font-mono" id="ota-compile-date" style="color:var(--neon-amber);">--</span>
+                        </div>
+                        <div style="font-size: 0.9rem; margin-bottom: 0.5rem; display:flex; justify-content:space-between;">
+                            <span style="color:var(--text-secondary)">Wersja ESP-IDF:</span>
+                            <span class="font-mono" id="ota-idf-ver" style="color:var(--text-muted);">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Karta wgrywania pliku -->
+                <div class="card" style="border: 1px solid var(--border-glow); box-shadow: var(--shadow-glow);">
+                    <div class="card-title" style="margin-bottom:1rem;">Wgraj nowy obraz oprogramowania (.bin)</div>
+
+                    <div id="ota-dropzone" style="border: 2px dashed var(--border-color); border-radius: 8px; padding: 2.2rem 1.5rem; text-align: center; background: rgba(0,0,0,0.25); cursor: pointer; transition: all 0.2s ease; margin-bottom: 1.25rem;" onclick="document.getElementById('ota-file-input').click()">
+                        <input type="file" id="ota-file-input" accept=".bin" style="display:none;" onchange="handleOtaFileSelected(this.files)">
+                        <svg width="44" height="44" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="color:var(--neon-blue); margin-bottom:0.5rem;">
+                            <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                        </svg>
+                        <div style="font-weight:600; font-size:1.05rem; margin-bottom:0.35rem;" id="ota-file-name-display">
+                            Kliknij lub przeciągnij tutaj plik oprogramowania (.bin)
+                        </div>
+                        <div style="font-size:0.85rem; color:var(--text-secondary);" id="ota-file-size-display">
+                            Obsługiwany plik: s3_can_gateway.bin (lub dowolny poprawny firmware ESP32-S3)
+                        </div>
+                    </div>
+
+                    <!-- Pasek Postępu -->
+                    <div id="ota-progress-container" style="display:none; margin-bottom:1.25rem;">
+                        <div style="display:flex; justify-content:space-between; font-size:0.85rem; margin-bottom:0.4rem;">
+                            <span id="ota-progress-status-text" style="color:var(--neon-blue); font-weight:600;">Wgrywanie do pamięci Flash...</span>
+                            <span class="font-mono" id="ota-progress-percentage" style="color:var(--neon-green); font-weight:bold;">0%</span>
+                        </div>
+                        <div class="progress-container" style="height:12px;">
+                            <div class="progress-bar" id="ota-progress-bar" style="width: 0%; background: linear-gradient(90deg, var(--neon-blue), var(--neon-purple)); transition: width 0.1s ease;"></div>
+                        </div>
+                        <div style="display:flex; justify-content:space-between; font-size:0.75rem; color:var(--text-muted); margin-top:0.35rem;">
+                            <span id="ota-bytes-uploaded">Przesłano: 0 / 0 KB</span>
+                            <span id="ota-upload-speed">Prędkość: -- KB/s</span>
+                        </div>
+                    </div>
+
+                    <div style="display:flex; gap:1rem; flex-wrap:wrap;">
+                        <button id="ota-flash-btn" class="btn btn-primary" onclick="startOtaUpload()" style="flex:1.5; min-width:220px;" disabled>
+                            <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:6px;">
+                                <path d="M13 10V3L4 14h7v7l9-11h-7z"></path>
+                            </svg>
+                            Rozpocznij Aktualizację (Flash OTA)
+                        </button>
+                        <button class="btn btn-danger" onclick="cancelOtaSelection()" style="flex:0.5; min-width:120px;">
+                            Anuluj
+                        </button>
+                    </div>
+
+                    <div id="ota-alert-box" style="display:none; margin-top:1rem; padding:0.75rem 1rem; border-radius:6px; font-size:0.9rem;"></div>
+                </div>
+            </div>
+
+            <!-- TAB: SPIFFS FILE MANAGER -->
+            <div id="file-manager" class="tab-panel">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; flex-wrap:wrap; gap:1rem;">
+                    <h2>Menedżer Plików SPIFFS</h2>
+                    <div style="display:flex; gap:0.5rem; flex-wrap:wrap;">
+                        <button class="btn btn-sm" onclick="loadFileManager()">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:4px;">
+                                <path d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path>
+                            </svg>
+                            Odśwież
+                        </button>
+                        <button class="btn btn-primary btn-sm" onclick="document.getElementById('spiffs-file-input').click()">
+                            <svg width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:4px;">
+                                <path d="M12 4v16m8-8H4"></path>
+                            </svg>
+                            Wgraj Plik
+                        </button>
+                        <button class="btn btn-danger btn-sm" onclick="formatSpiffsFs()">
+                            Formatuj SPIFFS
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Storage Info Card -->
+                <div class="card" style="margin-bottom:1.5rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
+                        <span class="card-title" style="margin:0;">Zajętość Pamięci Flash SPIFFS</span>
+                        <span class="font-mono" id="fm-storage-text" style="color:var(--neon-blue); font-weight:bold;">0 / 0 KB (0%)</span>
+                    </div>
+                    <div class="progress-container" style="height:12px; margin-bottom:0.5rem;">
+                        <div class="progress-bar" id="fm-storage-bar" style="width:0%;"></div>
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:0.8rem; color:var(--text-secondary);">
+                        <span>Zajęte: <strong id="fm-used-text" style="color:var(--neon-purple);">0 KB</strong></span>
+                        <span>Wolne: <strong id="fm-free-text" style="color:var(--neon-green);">0 KB</strong></span>
+                        <span>Całkowita: <strong id="fm-total-text" style="color:var(--text-primary);">1472 KB (1.44 MB)</strong></span>
+                    </div>
+                </div>
+
+                <!-- Drag & drop upload area -->
+                <div id="fm-dropzone" style="border: 2px dashed var(--border-color); border-radius: 8px; padding: 1.5rem; text-align: center; background: rgba(0,0,0,0.25); cursor: pointer; transition: all 0.2s ease; margin-bottom: 1.5rem;" onclick="document.getElementById('spiffs-file-input').click()">
+                    <input type="file" id="spiffs-file-input" style="display:none;" onchange="handleSpiffsUpload(this.files)">
+                    <svg width="36" height="36" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="color:var(--neon-blue); margin-bottom:0.35rem;">
+                        <path d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12"></path>
+                    </svg>
+                    <div style="font-weight:600; font-size:0.95rem; margin-bottom:0.2rem;">Kliknij lub upuść pliki tutaj, aby wgrać do /spiffs</div>
+                    <div style="font-size:0.8rem; color:var(--text-muted);">Obsługuje skrypty Lua (.lua), logi CSV (.csv), konfiguracje JSON (.json) itp.</div>
+                </div>
+
+                <!-- Files Table Card -->
+                <div class="card">
+                    <div class="card-title" style="margin-bottom:1rem; display:flex; justify-content:space-between; align-items:center;">
+                        <span>Pliki w systemie /spiffs</span>
+                        <span class="badge" id="fm-file-count-badge" style="color:var(--neon-blue);">0 plików</span>
+                    </div>
+                    <div class="table-container">
+                        <table>
+                            <thead>
+                                <tr>
+                                    <th>Nazwa Pliku</th>
+                                    <th>Rozmiar</th>
+                                    <th>Typ</th>
+                                    <th style="text-align:right;">Akcje</th>
+                                </tr>
+                            </thead>
+                            <tbody id="fm-files-tbody">
+                                <tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:2rem;">Ładowanie listy plików...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Modal podglądu pliku -->
+            <div id="fm-preview-modal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.8); z-index:9999; justify-content:center; align-items:center; backdrop-filter:blur(4px);">
+                <div class="card" style="width:90%; max-width:850px; max-height:85vh; display:flex; flex-direction:column; box-shadow:0 0 30px rgba(0,229,255,0.3); border:1px solid var(--border-glow); padding:1.5rem;">
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem; border-bottom:1px solid var(--border-color); padding-bottom:0.75rem;">
+                        <h3 id="fm-preview-title" style="font-size:1.1rem; color:var(--neon-blue); margin:0;">Podgląd pliku</h3>
+                        <button class="btn btn-sm" onclick="closeFmPreviewModal()">✕ Zamknij</button>
+                    </div>
+                    <textarea id="fm-preview-content" class="form-control font-mono" style="flex:1; min-height:350px; background:#050608; color:var(--text-primary); font-size:0.85rem; line-height:1.4; resize:vertical; padding:1rem;"></textarea>
+                    <div style="display:flex; justify-content:space-between; align-items:center; margin-top:1rem;">
+                        <span id="fm-preview-size" style="font-size:0.8rem; color:var(--text-muted);">Rozmiar: --</span>
+                        <div style="display:flex; gap:0.5rem;">
+                            <button id="fm-preview-save-btn" class="btn btn-primary btn-sm" onclick="saveFmPreviewFile()">Zapisz Zmiany</button>
+                            <button id="fm-preview-dl-btn" class="btn btn-sm" onclick="downloadPreviewFile()">Pobierz</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -1434,6 +1674,55 @@
                     if (c6Substatus) {
                         c6Substatus.textContent = "Sprawdź połączenia SPI / zasilanie";
                         c6Substatus.style.color = "var(--neon-pink)";
+                    }
+                }
+            }
+
+            // Keyfob ESP-NOW Status UI
+            const isKeyfobOnline = (data.keyfob_online !== undefined) ? !!data.keyfob_online : false;
+            const kfRssi = data.keyfob_rssi !== undefined ? data.keyfob_rssi : 0;
+            const kfLastSeenMs = data.keyfob_last_seen !== undefined ? data.keyfob_last_seen : 999999;
+
+            const kfDot = document.getElementById('keyfob-dot');
+            const kfText = document.getElementById('keyfob-text');
+            const kfBadge = document.getElementById('keyfob-badge');
+            const kfCardState = document.getElementById('keyfob-card-state');
+            const kfRssiVal = document.getElementById('keyfob-rssi-val');
+            const kfLastSeenVal = document.getElementById('keyfob-last-seen-val');
+
+            if (kfDot && kfText) {
+                if (isKeyfobOnline) {
+                    kfDot.className = "status-dot connected";
+                    kfText.textContent = `Pilot: Online (${kfRssi} dBm)`;
+                    if (kfBadge) kfBadge.style.borderColor = "rgba(57, 255, 20, 0.3)";
+                } else {
+                    kfDot.className = "status-dot";
+                    kfText.textContent = "Pilot: Offline";
+                    if (kfBadge) kfBadge.style.borderColor = "rgba(255, 0, 127, 0.3)";
+                }
+            }
+
+            if (kfCardState) {
+                if (isKeyfobOnline) {
+                    kfCardState.textContent = "ONLINE";
+                    kfCardState.style.color = "var(--neon-green)";
+                    if (kfRssiVal) kfRssiVal.textContent = `${kfRssi} dBm`;
+                    if (kfLastSeenVal) {
+                        const sec = (kfLastSeenMs / 1000).toFixed(1);
+                        kfLastSeenVal.textContent = `${sec} s temu`;
+                        kfLastSeenVal.style.color = "var(--neon-green)";
+                    }
+                } else {
+                    kfCardState.textContent = "OFFLINE";
+                    kfCardState.style.color = "var(--neon-pink)";
+                    if (kfRssiVal) kfRssiVal.textContent = "-- dBm";
+                    if (kfLastSeenVal) {
+                        if (kfLastSeenMs > 3600000) {
+                            kfLastSeenVal.textContent = "Brak połączenia";
+                        } else {
+                            kfLastSeenVal.textContent = `${(kfLastSeenMs / 1000).toFixed(0)} s temu`;
+                        }
+                        kfLastSeenVal.style.color = "var(--text-muted)";
                     }
                 }
             }
@@ -1725,12 +2014,16 @@
             // Find nav button
             const navButtons = Array.from(document.querySelectorAll('.nav-btn'));
             const matchedBtn = navButtons.find(b => b.textContent.trim().toLowerCase().includes(
-                tabId.replace('-monitor', '').replace('live', 'podgląd').replace('analyzer', 'analizator').replace('transmitter', 'nadajnik').replace('logs', 'logi').toLowerCase()
+                tabId.replace('-monitor', '').replace('live', 'podgląd').replace('analyzer', 'analizator').replace('transmitter', 'nadajnik').replace('logs', 'logi').replace('ota-update', 'ota').replace('file-manager', 'pliki').toLowerCase()
             ));
             if (matchedBtn) matchedBtn.classList.add('active');
 
             if (tabId === 'analyzer') {
                 renderAnalyzerTable();
+            } else if (tabId === 'ota-update') {
+                loadOtaInfo();
+            } else if (tabId === 'file-manager') {
+                loadFileManager();
             }
         }
 
@@ -1968,25 +2261,75 @@
             console.log("Sent config payload. Motor preview:", enabled);
         }
 
-        // Lua Syntax Highlighting Engine
+        // Lua Syntax Highlighting Engine (VS Code Dark+ style)
+        function escapeHtmlForLua(str) {
+            return str.replace(/&/g, '&amp;')
+                      .replace(/</g, '&lt;')
+                      .replace(/>/g, '&gt;')
+                      .replace(/"/g, '&quot;');
+        }
+
         function highlightLuaCode(code) {
             if (!code) return '';
-            const escaped = code
-                .replace(/&/g, '&amp;')
-                .replace(/</g, '&lt;')
-                .replace(/>/g, '&gt;');
 
-            const tokenRegex = /(--[^\n]*)|("[^"\\]*(?:\\.[^"\\]*)*"|'[^'\\]*(?:\\.[^'\\]*)*')|(\b0x[0-9a-fA-F]+\b|\b\d+(?:\.\d+)?\b)|(\b(?:and|break|do|else|elseif|end|false|for|function|goto|if|in|local|nil|not|or|repeat|return|then|true|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|millis|delay|print|tostring|tonumber|type|math|table|string|pairs|ipairs)\b)|(==|~=|<=|>=|\.\.|[+\-*\/%=#<>])/g;
+            // Regex tokenizer operating directly on raw Lua code
+            // Group 1: Comments (--[[ ... ]] or --...)
+            // Group 2: Strings ([[ ... ]], "...", '...')
+            // Group 3: Numbers (Hex, float, scientific, int)
+            // Group 4: Booleans & Nil (true, false, nil)
+            // Group 5: Keywords (and, break, do, else, elseif, end, for, function, goto, if, in, local, not, or, repeat, return, then, until, while)
+            // Group 6: Gateway Builtins (onFrame, onTick, canSend, startSpam, stopSpam, stopAllSpam, millis, delay, setDebug, setLed, setLED, ledColor, keyFobStatus, setKeyFob, keyfobSend, isKeyfobOnline, keyfobPing, onKeyFobEvent, onKeyfobEvent, reboot)
+            // Group 7: Module Method Calls (e.g. math.floor, bit.band, string.format, table.insert)
+            // Group 8: Std Modules & Global Functions (math, bit, bit32, string, table, print, tostring, type, etc.)
+            // Group 9: Operators (==, ~=, <=, >=, >>, <<, //, .., ..., +, -, *, /, %, #, <, >, ~, |, ^, &, :)
+            // Group 10: Function call names
+            const tokenRegex = /(--\[\[[\s\S]*?\]\]|--[^\n]*)|(\[\[[\s\S]*?\]\]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b0x[0-9a-fA-F]+(?:\.[0-9a-fA-F]+)?(?:[pP][+-]?\d+)?\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(\b(?:true|false|nil)\b)|(\b(?:and|break|do|else|elseif|end|for|function|goto|if|in|local|not|or|repeat|return|then|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|stopAllSpam|millis|delay|setDebug|setLed|setLED|ledColor|keyFobStatus|setKeyFob|keyfobSend|isKeyfobOnline|keyfobPing|onKeyFobEvent|onKeyfobEvent|reboot)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io)\.([a-zA-Z0-9_]+)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io|print|tostring|tonumber|type|assert|error|select|pcall|xpcall|pairs|ipairs|next|rawget|rawset|rawlen|rawequal|setmetatable|getmetatable|collectgarbage|require|warn)\b)|(==|~=|<=|>=|>>|<<|\/\/|\.\.\.|\.\.|[+\-*\/%=#<>~|^&:])|([a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/g;
 
-            return escaped.replace(tokenRegex, (match, comment, string, number, keyword, builtin, op) => {
-                if (comment) return `<span style="color:#64748b; font-style:italic;">${comment}</span>`;
-                if (string) return `<span style="color:#ce9178;">${string}</span>`;
-                if (number) return `<span style="color:#b5cea8;">${number}</span>`;
-                if (keyword) return `<span style="color:#c586c0; font-weight:bold;">${keyword}</span>`;
-                if (builtin) return `<span style="color:#4ec9b0; font-weight:bold;">${builtin}</span>`;
-                if (op) return `<span style="color:#569cd6;">${op}</span>`;
-                return match;
-            });
+            let lastIndex = 0;
+            let result = '';
+            let match;
+
+            while ((match = tokenRegex.exec(code)) !== null) {
+                if (match.index > lastIndex) {
+                    result += escapeHtmlForLua(code.substring(lastIndex, match.index));
+                }
+                lastIndex = tokenRegex.lastIndex;
+
+                const [fullMatch, comment, string, number, boolNil, keyword, gatewayBuiltin, moduleMethodFull, moduleMethodName, stdGlobal, op, funcCall] = match;
+
+                if (comment) {
+                    result += `<span style="color:#6a9955; font-style:italic;">${escapeHtmlForLua(comment)}</span>`;
+                } else if (string) {
+                    result += `<span style="color:#ce9178;">${escapeHtmlForLua(string)}</span>`;
+                } else if (number) {
+                    result += `<span style="color:#b5cea8;">${escapeHtmlForLua(number)}</span>`;
+                } else if (boolNil) {
+                    result += `<span style="color:#569cd6; font-weight:bold;">${escapeHtmlForLua(boolNil)}</span>`;
+                } else if (keyword) {
+                    result += `<span style="color:#c586c0; font-weight:bold;">${escapeHtmlForLua(keyword)}</span>`;
+                } else if (gatewayBuiltin) {
+                    result += `<span style="color:#4ec9b0; font-weight:bold;">${escapeHtmlForLua(gatewayBuiltin)}</span>`;
+                } else if (moduleMethodFull) {
+                    const dotIndex = moduleMethodFull.indexOf('.');
+                    const mod = moduleMethodFull.substring(0, dotIndex);
+                    const fn = moduleMethodFull.substring(dotIndex + 1);
+                    result += `<span style="color:#4ec9b0; font-weight:600;">${escapeHtmlForLua(mod)}</span>.<span style="color:#dcdcaa; font-weight:600;">${escapeHtmlForLua(fn)}</span>`;
+                } else if (stdGlobal) {
+                    result += `<span style="color:#dcdcaa; font-weight:600;">${escapeHtmlForLua(stdGlobal)}</span>`;
+                } else if (op) {
+                    result += `<span style="color:#9cdcfe;">${escapeHtmlForLua(op)}</span>`;
+                } else if (funcCall) {
+                    result += `<span style="color:#dcdcaa;">${escapeHtmlForLua(funcCall)}</span>`;
+                } else {
+                    result += escapeHtmlForLua(fullMatch);
+                }
+            }
+
+            if (lastIndex < code.length) {
+                result += escapeHtmlForLua(code.substring(lastIndex));
+            }
+
+            return result;
         }
 
         function updateLuaHighlight() {
@@ -2005,6 +2348,105 @@
                 pre.scrollTop = textarea.scrollTop;
                 pre.scrollLeft = textarea.scrollLeft;
             }
+        }
+
+        function bindCodeEditorKeyHandlers(editor, onUpdate) {
+            if (!editor) return;
+
+            editor.addEventListener('keydown', function (e) {
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    const val = this.value;
+                    const start = this.selectionStart;
+                    const end = this.selectionEnd;
+
+                    if (!e.shiftKey) {
+                        // TAB: Indent
+                        if (start === end) {
+                            // Single cursor without selection: insert 4 spaces
+                            const insertSpaces = "    ";
+                            this.setRangeText(insertSpaces, start, end, 'end');
+                        } else {
+                            // Block / Multi-line selection: indent all affected lines
+                            let effectiveEnd = end;
+                            if (effectiveEnd > start && val[effectiveEnd - 1] === '\n') {
+                                effectiveEnd--;
+                            }
+
+                            const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+                            let lineEnd = val.indexOf('\n', effectiveEnd);
+                            if (lineEnd === -1) lineEnd = val.length;
+
+                            const block = val.substring(lineStart, lineEnd);
+                            const lines = block.split('\n');
+                            const indented = lines.map(line => '    ' + line).join('\n');
+
+                            this.setRangeText(indented, lineStart, lineEnd, 'preserve');
+                            this.selectionStart = start + 4;
+                            this.selectionEnd = end + (lines.length * 4);
+                        }
+                    } else {
+                        // SHIFT + TAB: Outdent
+                        let effectiveEnd = end;
+                        if (effectiveEnd > start && val[effectiveEnd - 1] === '\n') {
+                            effectiveEnd--;
+                        }
+
+                        const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+                        let lineEnd = val.indexOf('\n', effectiveEnd);
+                        if (lineEnd === -1) lineEnd = val.length;
+
+                        const block = val.substring(lineStart, lineEnd);
+                        const lines = block.split('\n');
+
+                        let removedFirstLine = 0;
+                        let totalRemoved = 0;
+
+                        const outdented = lines.map((line, idx) => {
+                            let spacesToRemove = 0;
+                            if (line.startsWith('    ')) spacesToRemove = 4;
+                            else if (line.startsWith('\t')) spacesToRemove = 1;
+                            else {
+                                const m = line.match(/^ +/);
+                                if (m) spacesToRemove = Math.min(m[0].length, 4);
+                            }
+
+                            if (spacesToRemove > 0) {
+                                if (idx === 0) removedFirstLine = spacesToRemove;
+                                totalRemoved += spacesToRemove;
+                                return line.substring(spacesToRemove);
+                            }
+                            return line;
+                        }).join('\n');
+
+                        this.setRangeText(outdented, lineStart, lineEnd, 'preserve');
+                        this.selectionStart = Math.max(lineStart, start - removedFirstLine);
+                        this.selectionEnd = Math.max(lineStart, end - totalRemoved);
+                    }
+
+                    if (typeof onUpdate === 'function') onUpdate();
+                } else if (e.key === 'Enter') {
+                    // Smart auto-indentation on Enter
+                    const val = this.value;
+                    const start = this.selectionStart;
+                    const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+                    const currentLine = val.substring(lineStart, start);
+                    const indentMatch = currentLine.match(/^[ \t]*/);
+                    let indent = indentMatch ? indentMatch[0] : '';
+
+                    const trimmed = currentLine.trim();
+                    if (/(?:\b(?:then|do|repeat|else|elseif)\b|\bfunction\s*\(.*\))\s*$/.test(trimmed) || /\{\s*$/.test(trimmed)) {
+                        indent += '    ';
+                    }
+
+                    if (indent.length > 0) {
+                        e.preventDefault();
+                        const insertText = '\n' + indent;
+                        this.setRangeText(insertText, start, this.selectionEnd, 'end');
+                        if (typeof onUpdate === 'function') onUpdate();
+                    }
+                }
+            });
         }
 
         // Lua Console & REPL Functions
@@ -2098,6 +2540,23 @@ local kluczykPhase = 0
 local kluczykTimer = 0
 local kluczykCooldown = 0
 
+-- Obsluga bezprzewodowego pilota S3 (ESP-NOW AES-128)
+-- Odbior zdarzen z kluczyka z dynamicznymi argumentami
+function onKeyFobEvent(event, arg1, arg2, arg3)
+    print("Odebrano event z kluczyka:", event, "arg1:", arg1, "arg2:", arg2)
+    if event == "button" and arg1 == 1 then
+        print("Kluczyk: Przycisk 1 -> Otwieranie / CAN Unlock")
+        canSend(0, 0x2C1, 3, 100, 40, 0, 0)
+        -- Wyslij potwierdzenie z powrotem na kluczyk
+        keyfobSend("ack", "unlock_ok", millis())
+    elseif event == "trunk" then
+        print("Kluczyk: Otwarcie bagaznika")
+        keyFobStatus(2, true)
+        delay(300)
+        keyFobStatus(2, false)
+    end
+end
+
 -- Timer IDs: 1 = Mowienie (Dlugie), 2 = Kluczyk
 local function obslugaMowienie(d0, d1)
     local isPressed = (d0 == 60 and d1 == 42)
@@ -2151,18 +2610,525 @@ end`;
         window.addEventListener('DOMContentLoaded', () => {
             const editor = document.getElementById('lua-code-editor');
             if (editor) {
-                editor.addEventListener('keydown', function (e) {
-                    if (e.key === 'Tab') {
-                        e.preventDefault();
-                        const start = this.selectionStart;
-                        const end = this.selectionEnd;
-                        this.value = this.value.substring(0, start) + "    " + this.value.substring(end);
-                        this.selectionStart = this.selectionEnd = start + 4;
-                        updateLuaHighlight();
-                    }
-                });
+                bindCodeEditorKeyHandlers(editor, updateLuaHighlight);
+            }
+            const fmEditor = document.getElementById('fm-preview-content');
+            if (fmEditor) {
+                bindCodeEditorKeyHandlers(fmEditor, null);
             }
             fetchLuaScript();
+
+            // Drag & drop handlers for OTA dropzone
+            const dropzone = document.getElementById('ota-dropzone');
+            if (dropzone) {
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    dropzone.addEventListener(eventName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        dropzone.style.borderColor = "var(--neon-blue)";
+                        dropzone.style.backgroundColor = "rgba(0, 229, 255, 0.1)";
+                    }, false);
+                });
+
+                ['dragleave', 'drop'].forEach(eventName => {
+                    dropzone.addEventListener(eventName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        if (!selectedOtaFile) {
+                            dropzone.style.borderColor = "var(--border-color)";
+                            dropzone.style.backgroundColor = "rgba(0,0,0,0.25)";
+                        }
+                    }, false);
+                });
+
+                dropzone.addEventListener('drop', (e) => {
+                    const dt = e.dataTransfer;
+                    const files = dt.files;
+                    handleOtaFileSelected(files);
+                }, false);
+            }
+        });
+
+        // ==================== OTA FIRMWARE UPDATE (A/B) ====================
+        let selectedOtaFile = null;
+        let otaUploadXhr = null;
+
+        function loadOtaInfo() {
+            fetch('/api/ota/info')
+                .then(r => r.json())
+                .then(info => {
+                    if (info.status === 'ok') {
+                        const runningLabel = info.running_partition || "ota_0";
+                        const isSlotA = runningLabel.includes('0');
+
+                        const slotBadge = document.getElementById('ota-running-slot-badge');
+                        if (slotBadge) {
+                            slotBadge.textContent = isSlotA ? "SLOT A (ota_0)" : "SLOT B (ota_1)";
+                            slotBadge.style.color = "var(--neon-green)";
+                        }
+
+                        const runningVal = document.getElementById('ota-running-partition-val');
+                        if (runningVal) runningVal.textContent = `${runningLabel} (${info.running_address || '0x10000'})`;
+
+                        const nextVal = document.getElementById('ota-next-partition-val');
+                        if (nextVal) nextVal.textContent = `${info.next_partition || 'ota_1'} (${info.next_address || '0x190000'})`;
+
+                        const sizeVal = document.getElementById('ota-slot-size-val');
+                        if (sizeVal && info.running_size) {
+                            const sizeKb = Math.round(info.running_size / 1024);
+                            sizeVal.textContent = `${sizeKb} KB (${(sizeKb / 1024).toFixed(2)} MB)`;
+                        }
+
+                        const projName = document.getElementById('ota-project-name');
+                        if (projName) projName.textContent = info.project_name || "s3_can_gateway";
+
+                        const appVer = document.getElementById('ota-app-version');
+                        if (appVer) appVer.textContent = info.version || "v1.0.0";
+
+                        const compDate = document.getElementById('ota-compile-date');
+                        if (compDate) compDate.textContent = `${info.compile_date || ''} ${info.compile_time || ''}`.trim() || "--";
+
+                        const idfVer = document.getElementById('ota-idf-ver');
+                        if (idfVer) idfVer.textContent = info.idf_ver || "ESP-IDF";
+                    }
+                })
+                .catch(e => console.error("Error fetching OTA info:", e));
+        }
+
+        function handleOtaFileSelected(files) {
+            if (!files || files.length === 0) return;
+            const file = files[0];
+
+            if (!file.name.toLowerCase().endsWith('.bin')) {
+                showOtaAlert("Wybierz poprawny plik binarny (.bin) oprogramowania ESP32!", "error");
+                return;
+            }
+
+            selectedOtaFile = file;
+            const sizeKb = (file.size / 1024).toFixed(1);
+            const sizeMb = (file.size / (1024 * 1024)).toFixed(2);
+
+            document.getElementById('ota-file-name-display').textContent = `Wybrano: ${file.name}`;
+            document.getElementById('ota-file-size-display').textContent = `Rozmiar pliku: ${sizeKb} KB (${sizeMb} MB) — Gotowy do wgrania`;
+
+            const dropzone = document.getElementById('ota-dropzone');
+            dropzone.style.borderColor = "var(--neon-green)";
+            dropzone.style.backgroundColor = "rgba(57, 255, 20, 0.08)";
+
+            document.getElementById('ota-flash-btn').removeAttribute('disabled');
+            hideOtaAlert();
+        }
+
+        function cancelOtaSelection() {
+            if (otaUploadXhr) {
+                otaUploadXhr.abort();
+                otaUploadXhr = null;
+            }
+            selectedOtaFile = null;
+            document.getElementById('ota-file-input').value = "";
+            document.getElementById('ota-file-name-display').textContent = "Kliknij lub przeciągnij tutaj plik oprogramowania (.bin)";
+            document.getElementById('ota-file-size-display').textContent = "Obsługiwany plik: s3_can_gateway.bin (lub dowolny poprawny firmware ESP32-S3)";
+
+            const dropzone = document.getElementById('ota-dropzone');
+            dropzone.style.borderColor = "var(--border-color)";
+            dropzone.style.backgroundColor = "rgba(0,0,0,0.25)";
+
+            document.getElementById('ota-flash-btn').setAttribute('disabled', 'true');
+            document.getElementById('ota-progress-container').style.display = 'none';
+            hideOtaAlert();
+        }
+
+        function startOtaUpload() {
+            if (!selectedOtaFile) {
+                showOtaAlert("Proszę najpierw wybrać plik .bin z oprogramowaniem!", "error");
+                return;
+            }
+
+            if (!confirm(`Czy na pewno chcesz wgrać plik "${selectedOtaFile.name}" do pamięci ESP32-S3 i zrestartować urządzenie?`)) {
+                return;
+            }
+
+            const flashBtn = document.getElementById('ota-flash-btn');
+            flashBtn.setAttribute('disabled', 'true');
+            flashBtn.textContent = "Wgrywanie...";
+
+            const progressContainer = document.getElementById('ota-progress-container');
+            progressContainer.style.display = 'block';
+
+            const progressBar = document.getElementById('ota-progress-bar');
+            const progressPercentage = document.getElementById('ota-progress-percentage');
+            const progressStatusText = document.getElementById('ota-progress-status-text');
+            const bytesUploaded = document.getElementById('ota-bytes-uploaded');
+            const uploadSpeed = document.getElementById('ota-upload-speed');
+
+            progressBar.style.width = '0%';
+            progressPercentage.textContent = '0%';
+            progressStatusText.textContent = "Wysyłanie danych binarnych do ESP32-S3...";
+
+            let startTime = Date.now();
+
+            otaUploadXhr = new XMLHttpRequest();
+            otaUploadXhr.open('POST', '/api/ota/upload', true);
+            otaUploadXhr.setRequestHeader('Content-Type', 'application/octet-stream');
+
+            otaUploadXhr.upload.onprogress = function (e) {
+                if (e.lengthComputable) {
+                    const percent = Math.round((e.loaded / e.total) * 100);
+                    progressBar.style.width = percent + '%';
+                    progressPercentage.textContent = percent + '%';
+
+                    const loadedKb = (e.loaded / 1024).toFixed(0);
+                    const totalKb = (e.total / 1024).toFixed(0);
+                    bytesUploaded.textContent = `Przesłano: ${loadedKb} / ${totalKb} KB`;
+
+                    const elapsedSec = (Date.now() - startTime) / 1000;
+                    if (elapsedSec > 0.3) {
+                        const speedKb = ((e.loaded / 1024) / elapsedSec).toFixed(1);
+                        uploadSpeed.textContent = `Prędkość: ${speedKb} KB/s`;
+                    }
+                }
+            };
+
+            otaUploadXhr.onload = function () {
+                if (otaUploadXhr.status === 200) {
+                    progressBar.style.width = '100%';
+                    progressPercentage.textContent = '100%';
+                    progressStatusText.textContent = "Walidacja obrazu zakończona sukcesem! Restart ESP32...";
+                    progressStatusText.style.color = "var(--neon-green)";
+
+                    showOtaAlert("Aktualizacja zakończona pomyślnie! Urządzenie restartuje się w nowym slocie...", "success");
+
+                    startRebootCountdown(8);
+                } else {
+                    let errMsg = "Błąd serwera";
+                    try {
+                        const res = JSON.parse(otaUploadXhr.responseText);
+                        errMsg = res.msg || res.status || errMsg;
+                    } catch (ex) {
+                        errMsg = otaUploadXhr.responseText || errMsg;
+                    }
+                    progressStatusText.textContent = "Błąd wgrywania!";
+                    progressStatusText.style.color = "var(--neon-pink)";
+                    showOtaAlert(`Błąd aktualizacji OTA: ${errMsg}`, "error");
+                    flashBtn.removeAttribute('disabled');
+                    flashBtn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:6px;"><path d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> Rozpocznij Aktualizację (Flash OTA)`;
+                }
+            };
+
+            otaUploadXhr.onerror = function () {
+                progressStatusText.textContent = "Błąd połączenia sieciowego!";
+                progressStatusText.style.color = "var(--neon-pink)";
+                showOtaAlert("Błąd transmisji sieciowej podczas wysyłania pliku OTA!", "error");
+                flashBtn.removeAttribute('disabled');
+                flashBtn.innerHTML = `<svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="vertical-align:middle; margin-right:6px;"><path d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg> Rozpocznij Aktualizację (Flash OTA)`;
+            };
+
+            otaUploadXhr.send(selectedOtaFile);
+        }
+
+        function startRebootCountdown(seconds) {
+            let secLeft = seconds;
+            const alertBox = document.getElementById('ota-alert-box');
+
+            const timer = setInterval(() => {
+                secLeft--;
+                if (alertBox) {
+                    alertBox.innerHTML = `<strong>Aktualizacja udana!</strong> Urządzenie uruchamia nowy slot firmware. Ponowne łączenie za <span style="font-size:1.1rem; color:var(--neon-blue); font-weight:bold;">${secLeft}s</span>...`;
+                }
+                if (secLeft <= 0) {
+                    clearInterval(timer);
+                    if (alertBox) alertBox.innerHTML = `<strong>Ponowne łączenie...</strong> Trwa odświeżanie strony...`;
+                    setTimeout(() => {
+                        window.location.reload();
+                    }, 1000);
+                }
+            }, 1000);
+        }
+
+        function showOtaAlert(text, type) {
+            const box = document.getElementById('ota-alert-box');
+            if (!box) return;
+            box.style.display = 'block';
+            if (type === 'success') {
+                box.style.backgroundColor = "rgba(57, 255, 20, 0.15)";
+                box.style.border = "1px solid var(--neon-green)";
+                box.style.color = "var(--neon-green)";
+            } else {
+                box.style.backgroundColor = "rgba(255, 0, 127, 0.15)";
+                box.style.border = "1px solid var(--neon-pink)";
+                box.style.color = "var(--neon-pink)";
+            }
+            box.textContent = text;
+        }
+
+        function hideOtaAlert() {
+            const box = document.getElementById('ota-alert-box');
+            if (box) box.style.display = 'none';
+        }
+
+        // ==================== SPIFFS FILE MANAGER ====================
+        let currentPreviewFilename = "";
+
+        function loadFileManager() {
+            const tbody = document.getElementById('fm-files-tbody');
+            if (tbody) {
+                tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:2rem;">Odświeżanie listy plików...</td></tr>`;
+            }
+
+            fetch('/api/files')
+                .then(r => r.json())
+                .then(data => {
+                    if (data.status === 'ok') {
+                        // Update storage stats
+                        const totalKb = Math.round(data.total / 1024);
+                        const usedKb = Math.round(data.used / 1024);
+                        const freeKb = Math.round(data.free / 1024);
+                        const pct = totalKb > 0 ? Math.round((usedKb / totalKb) * 100) : 0;
+
+                        const storageText = document.getElementById('fm-storage-text');
+                        if (storageText) storageText.textContent = `${usedKb} / ${totalKb} KB (${pct}%)`;
+
+                        const storageBar = document.getElementById('fm-storage-bar');
+                        if (storageBar) {
+                            storageBar.style.width = `${pct}%`;
+                            if (pct > 85) storageBar.style.background = "var(--neon-pink)";
+                            else if (pct > 60) storageBar.style.background = "var(--neon-amber)";
+                            else storageBar.style.background = "linear-gradient(90deg, var(--neon-blue), var(--neon-purple))";
+                        }
+
+                        const usedText = document.getElementById('fm-used-text');
+                        if (usedText) usedText.textContent = `${usedKb} KB`;
+
+                        const freeText = document.getElementById('fm-free-text');
+                        if (freeText) freeText.textContent = `${freeKb} KB`;
+
+                        const totalText = document.getElementById('fm-total-text');
+                        if (totalText) totalText.textContent = `${totalKb} KB (${(totalKb / 1024).toFixed(2)} MB)`;
+
+                        const badge = document.getElementById('fm-file-count-badge');
+                        if (badge) badge.textContent = `${data.files.length} plików`;
+
+                        // Render table
+                        if (!data.files || data.files.length === 0) {
+                            tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--text-muted); padding:2rem;">Brak plików w pamięci SPIFFS. Użyj przycisku "Wgraj Plik", aby dodać plik.</td></tr>`;
+                            return;
+                        }
+
+                        // Sort files alphabetically
+                        data.files.sort((a, b) => a.name.localeCompare(b.name));
+
+                        tbody.innerHTML = data.files.map(f => {
+                            let typeBadge = `<span class="badge" style="color:var(--text-muted);">BIN</span>`;
+                            let isText = false;
+                            if (f.name.endsWith('.lua')) {
+                                typeBadge = `<span class="badge" style="color:var(--neon-blue); border-color:rgba(0,229,255,0.3);">LUA SCRIPT</span>`;
+                                isText = true;
+                            } else if (f.name.endsWith('.csv')) {
+                                typeBadge = `<span class="badge" style="color:var(--neon-green); border-color:rgba(57,255,20,0.3);">CAN LOG</span>`;
+                                isText = true;
+                            } else if (f.name.endsWith('.json')) {
+                                typeBadge = `<span class="badge" style="color:var(--neon-purple); border-color:rgba(189,0,255,0.3);">JSON</span>`;
+                                isText = true;
+                            } else if (f.name.endsWith('.txt')) {
+                                typeBadge = `<span class="badge" style="color:var(--neon-amber); border-color:rgba(255,170,0,0.3);">TEXT</span>`;
+                                isText = true;
+                            }
+
+                            const sizeStr = f.size < 1024 ? `${f.size} B` : `${(f.size / 1024).toFixed(1)} KB`;
+
+                            return `<tr>
+                                <td class="font-mono" style="font-weight:600; color:var(--text-primary);">${f.name}</td>
+                                <td class="font-mono" style="color:var(--neon-blue);">${sizeStr}</td>
+                                <td>${typeBadge}</td>
+                                <td style="text-align:right; white-space:nowrap;">
+                                    ${isText ? `<button class="btn btn-sm" onclick="previewSpiffsFile('${f.name}')" style="padding:0.25rem 0.5rem; font-size:0.75rem; margin-right:4px;">Podgląd</button>` : ''}
+                                    <button class="btn btn-sm" onclick="downloadSpiffsFile('${f.name}')" style="padding:0.25rem 0.5rem; font-size:0.75rem; margin-right:4px;">Pobierz</button>
+                                    <button class="btn btn-danger btn-sm" onclick="deleteSpiffsFile('${f.name}')" style="padding:0.25rem 0.5rem; font-size:0.75rem;">Usuń</button>
+                                </td>
+                            </tr>`;
+                        }).join('');
+                    } else {
+                        tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--neon-pink); padding:2rem;">Błąd odczytu SPIFFS: ${data.msg || 'Nieznany błąd'}</td></tr>`;
+                    }
+                })
+                .catch(e => {
+                    if (tbody) tbody.innerHTML = `<tr><td colspan="4" style="text-align:center; color:var(--neon-pink); padding:2rem;">Błąd połączenia: ${e.message}</td></tr>`;
+                });
+        }
+
+        function handleSpiffsUpload(files) {
+            if (!files || files.length === 0) return;
+
+            const uploadNext = (index) => {
+                if (index >= files.length) {
+                    document.getElementById('spiffs-file-input').value = "";
+                    loadFileManager();
+                    alert("Wgrywanie plików zakończone!");
+                    return;
+                }
+                const file = files[index];
+                const encodedName = encodeURIComponent(file.name);
+
+                fetch(`/api/file/upload?name=${encodedName}`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/octet-stream' },
+                    body: file
+                })
+                    .then(r => r.json())
+                    .then(res => {
+                        if (res.status === 'ok') {
+                            uploadNext(index + 1);
+                        } else {
+                            alert(`Błąd wgrywania pliku ${file.name}: ${res.msg || res.status}`);
+                            uploadNext(index + 1);
+                        }
+                    })
+                    .catch(e => {
+                        alert(`Błąd sieciowy przy wgrywaniu ${file.name}: ${e.message}`);
+                        uploadNext(index + 1);
+                    });
+            };
+
+            uploadNext(0);
+        }
+
+        function downloadSpiffsFile(filename) {
+            const url = `/api/file?name=${encodeURIComponent(filename)}&dl=1`;
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+        }
+
+        function deleteSpiffsFile(filename) {
+            if (!confirm(`Czy na pewno chcesz bezpowrotnie usunąć plik "${filename}" z pamięci SPIFFS?`)) {
+                return;
+            }
+
+            fetch(`/api/file?name=${encodeURIComponent(filename)}`, { method: 'DELETE' })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.status === 'ok') {
+                        loadFileManager();
+                    } else {
+                        alert(`Błąd usuwania pliku: ${res.msg || res.status}`);
+                    }
+                })
+                .catch(e => alert(`Błąd sieciowy: ${e.message}`));
+        }
+
+        function previewSpiffsFile(filename) {
+            currentPreviewFilename = filename;
+            document.getElementById('fm-preview-title').textContent = `Podgląd: ${filename}`;
+            document.getElementById('fm-preview-content').value = "Wczytywanie zawartości...";
+            document.getElementById('fm-preview-size').textContent = "Wczytywanie...";
+            document.getElementById('fm-preview-modal').style.display = 'flex';
+
+            fetch(`/api/file?name=${encodeURIComponent(filename)}`)
+                .then(r => r.text())
+                .then(content => {
+                    document.getElementById('fm-preview-content').value = content;
+                    const len = content.length;
+                    const lenStr = len < 1024 ? `${len} bajtów` : `${(len / 1024).toFixed(1)} KB`;
+                    document.getElementById('fm-preview-size').textContent = `Rozmiar: ${lenStr}`;
+                })
+                .catch(e => {
+                    document.getElementById('fm-preview-content').value = `Błąd wczytywania: ${e.message}`;
+                });
+        }
+
+        function closeFmPreviewModal() {
+            document.getElementById('fm-preview-modal').style.display = 'none';
+            currentPreviewFilename = "";
+        }
+
+        function saveFmPreviewFile() {
+            if (!currentPreviewFilename) return;
+            const content = document.getElementById('fm-preview-content').value;
+            const btn = document.getElementById('fm-preview-save-btn');
+            btn.textContent = "Zapisywanie...";
+            btn.setAttribute('disabled', 'true');
+
+            fetch(`/api/file/upload?name=${encodeURIComponent(currentPreviewFilename)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+                body: content
+            })
+                .then(r => r.json())
+                .then(res => {
+                    btn.textContent = "Zapisz Zmiany";
+                    btn.removeAttribute('disabled');
+                    if (res.status === 'ok') {
+                        alert(`Plik "${currentPreviewFilename}" został pomyślnie zaktualizowany!`);
+                        loadFileManager();
+                    } else {
+                        alert(`Błąd zapisu: ${res.msg || res.status}`);
+                    }
+                })
+                .catch(e => {
+                    btn.textContent = "Zapisz Zmiany";
+                    btn.removeAttribute('disabled');
+                    alert(`Błąd połączenia: ${e.message}`);
+                });
+        }
+
+        function downloadPreviewFile() {
+            if (currentPreviewFilename) {
+                downloadSpiffsFile(currentPreviewFilename);
+            }
+        }
+
+        function formatSpiffsFs() {
+            if (!confirm("UWAGA: Formatowanie usunie WSZYSTKIE pliki (skrypty Lua, logi CAN, konfiguracje) z pamięci SPIFFS!\n\nCzy na pewno chcesz kontynuować?")) {
+                return;
+            }
+            if (!confirm("Ostateczne potwierdzenie: Wszystkie dane zostaną bezpowrotnie wymazane. Kontynuować?")) {
+                return;
+            }
+
+            fetch('/api/files/format', { method: 'POST' })
+                .then(r => r.json())
+                .then(res => {
+                    if (res.status === 'ok') {
+                        alert("Pamięć SPIFFS została pomyślnie sformatowana!");
+                        loadFileManager();
+                    } else {
+                        alert(`Błąd formatowania: ${res.msg || res.status}`);
+                    }
+                })
+                .catch(e => alert(`Błąd sieciowy: ${e.message}`));
+        }
+
+        // Drag & Drop listener for File Manager dropzone
+        window.addEventListener('DOMContentLoaded', () => {
+            const fmDrop = document.getElementById('fm-dropzone');
+            if (fmDrop) {
+                ['dragenter', 'dragover'].forEach(eventName => {
+                    fmDrop.addEventListener(eventName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        fmDrop.style.borderColor = "var(--neon-green)";
+                        fmDrop.style.backgroundColor = "rgba(57, 255, 20, 0.1)";
+                    }, false);
+                });
+
+                ['dragleave', 'drop'].forEach(eventName => {
+                    fmDrop.addEventListener(eventName, (e) => {
+                        e.preventDefault();
+                        e.stopPropagation();
+                        fmDrop.style.borderColor = "var(--border-color)";
+                        fmDrop.style.backgroundColor = "rgba(0,0,0,0.25)";
+                    }, false);
+                });
+
+                fmDrop.addEventListener('drop', (e) => {
+                    const dt = e.dataTransfer;
+                    const files = dt.files;
+                    handleSpiffsUpload(files);
+                }, false);
+            }
         });
     </script>
 </body>
