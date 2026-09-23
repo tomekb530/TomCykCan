@@ -13,7 +13,6 @@
 static const char *TAG = "KEYFOB_COMM";
 
 static const uint8_t s_broadcast_mac[ESP_NOW_ETH_ALEN] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
-static const uint8_t s_lmk_key[16] = KEYFOB_ESP_NOW_LMK;
 
 static keyfob_event_rx_cb_t s_rx_callback = NULL;
 static uint8_t s_gateway_mac[ESP_NOW_ETH_ALEN] = {0};
@@ -24,7 +23,7 @@ static uint64_t s_last_seen_us = 0;
 static int8_t s_last_rssi = 0;
 static SemaphoreHandle_t s_comm_mutex = NULL;
 
-static bool ensure_peer_registered(const uint8_t *mac, bool encrypt) {
+static bool ensure_peer_registered(const uint8_t *mac) {
     if (!mac) return false;
 
     if (esp_now_is_peer_exist(mac)) {
@@ -34,22 +33,19 @@ static bool ensure_peer_registered(const uint8_t *mac, bool encrypt) {
     esp_now_peer_info_t peer_info = {
         .channel = KEYFOB_WIFI_CHANNEL,
         .ifidx = WIFI_IF_STA,
-        .encrypt = encrypt,
+        .encrypt = false,
     };
     memcpy(peer_info.peer_addr, mac, ESP_NOW_ETH_ALEN);
-    if (encrypt) {
-        memcpy(peer_info.lmk, s_lmk_key, 16);
-    }
 
     esp_err_t ret = esp_now_add_peer(&peer_info);
     if (ret != ESP_OK) {
-        ESP_LOGE(TAG, "Failed to register peer %02X:%02X:%02X:%02X:%02X:%02X (encrypt=%d, err: %s)",
-                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], encrypt, esp_err_to_name(ret));
+        ESP_LOGE(TAG, "Failed to register peer %02X:%02X:%02X:%02X:%02X:%02X (err: %s)",
+                 mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], esp_err_to_name(ret));
         return false;
     }
 
-    ESP_LOGI(TAG, "Gateway Peer registered: %02X:%02X:%02X:%02X:%02X:%02X (AES-128 %s)",
-             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5], encrypt ? "ENCRYPTED" : "PLAINTEXT");
+    ESP_LOGI(TAG, "Gateway Peer registered: %02X:%02X:%02X:%02X:%02X:%02X",
+             mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     return true;
 }
 
@@ -63,8 +59,15 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
         return;
     }
 
-    // Auto-register gateway MAC before responding
-    ensure_peer_registered(src_mac, false);
+    // Verify cryptographic auth token from Gateway
+    if (pkt->auth_token != KEYFOB_COMM_AUTH_TOKEN) {
+        ESP_LOGW(TAG, "[SECURITY ALERT] Rejected packet with INVALID auth token from %02X:%02X:%02X:%02X:%02X:%02X",
+                 src_mac[0], src_mac[1], src_mac[2], src_mac[3], src_mac[4], src_mac[5]);
+        return;
+    }
+
+    // Auto-register gateway MAC
+    ensure_peer_registered(src_mac);
 
     if (s_comm_mutex) xSemaphoreTake(s_comm_mutex, portMAX_DELAY);
     s_last_seen_us = esp_timer_get_time();
@@ -93,6 +96,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
         case KEYFOB_MSG_PING: {
             keyfob_packet_t pong = {
                 .magic = KEYFOB_COMM_MAGIC,
+                .auth_token = KEYFOB_COMM_AUTH_TOKEN,
                 .seq = pkt->seq,
                 .msg_type = KEYFOB_MSG_PONG,
                 .flags = 0,
@@ -107,6 +111,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
             if (pkt->flags & 0x01) {
                 keyfob_packet_t ack = {
                     .magic = KEYFOB_COMM_MAGIC,
+                    .auth_token = KEYFOB_COMM_AUTH_TOKEN,
                     .seq = pkt->seq,
                     .msg_type = KEYFOB_MSG_EVENT_ACK,
                     .flags = 0,
@@ -202,7 +207,7 @@ esp_err_t init_keyfob_comm(keyfob_event_rx_cb_t rx_callback) {
     ESP_ERROR_CHECK(esp_now_register_send_cb(espnow_send_cb));
 
     // Register broadcast peer for initial pairing
-    ensure_peer_registered(s_broadcast_mac, false);
+    ensure_peer_registered(s_broadcast_mac);
 
     ESP_LOGI(TAG, "KeyFob encrypted link initialized and ready.");
     return ESP_OK;
@@ -215,6 +220,7 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
 
     keyfob_packet_t pkt = {
         .magic = KEYFOB_COMM_MAGIC,
+        .auth_token = KEYFOB_COMM_AUTH_TOKEN,
         .seq = ++s_tx_seq,
         .msg_type = KEYFOB_MSG_EVENT,
         .flags = 0x01, // Request Ack from Gateway
@@ -253,6 +259,7 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
 esp_err_t keyfob_comm_send_ping(void) {
     keyfob_packet_t pkt = {
         .magic = KEYFOB_COMM_MAGIC,
+        .auth_token = KEYFOB_COMM_AUTH_TOKEN,
         .seq = ++s_tx_seq,
         .msg_type = KEYFOB_MSG_PING,
         .flags = 0,

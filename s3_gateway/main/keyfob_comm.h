@@ -11,11 +11,12 @@ extern "C" {
 #endif
 
 #define KEYFOB_COMM_MAGIC 0x534B // 'SK' (S3 Keyfob)
+#define KEYFOB_COMM_AUTH_TOKEN 0xD9A45F12 // Pre-shared 32-bit cryptographic authentication token
 #define KEYFOB_EVENT_MAX_NAME 32
 #define KEYFOB_MAX_PAYLOAD_LEN 200
 #define KEYFOB_WIFI_CHANNEL 1
 
-// 16-byte Pre-Shared Primary Master Key (PMK) and Local Master Key (LMK) for AES-128 hardware encryption
+// 16-byte Pre-Shared Primary Master Key (PMK) and Local Master Key (LMK)
 #define KEYFOB_ESP_NOW_PMK "DylizansRozpusty"
 #define KEYFOB_ESP_NOW_LMK {0xA1, 0xB2, 0xC3, 0xD4, 0xE5, 0xF6, 0x07, 0x18, 0x29, 0x3A, 0x4B, 0x5C, 0x6D, 0x7E, 0x8F, 0x90}
 
@@ -28,6 +29,7 @@ typedef enum {
 
 typedef struct __attribute__((packed)) {
     uint16_t magic;           // KEYFOB_COMM_MAGIC (0x534B)
+    uint32_t auth_token;      // KEYFOB_COMM_AUTH_TOKEN (0xD9A45F12)
     uint16_t seq;             // Incremental sequence counter
     uint8_t  msg_type;        // keyfob_msg_type_t
     uint8_t  flags;           // Flags (0x01 = Ack requested)
