@@ -12,6 +12,7 @@
 static const char *TAG = "KEYFOB_COMM";
 
 static const uint8_t s_broadcast_mac[ESP_NOW_ETH_ALEN] = {0xFF, 0xFF, 0xFF, 0xFF, 0xFF, 0xFF};
+static const uint8_t s_lmk_key[ESP_NOW_KEY_LEN] = KEYFOB_ESP_NOW_LMK;
 
 static keyfob_event_rx_cb_t s_rx_callback = NULL;
 static uint8_t s_peer_mac[ESP_NOW_ETH_ALEN] = {0};
@@ -32,12 +33,18 @@ static bool ensure_peer_registered(const uint8_t *mac) {
         return true;
     }
 
+    bool is_broadcast = (memcmp(mac, s_broadcast_mac, ESP_NOW_ETH_ALEN) == 0);
+
     esp_now_peer_info_t peer_info = {
         .channel = KEYFOB_WIFI_CHANNEL,
         .ifidx = WIFI_IF_AP,
-        .encrypt = false,
+        .encrypt = !is_broadcast, // Enable hardware AES-128 encryption on Unicast peers
     };
     memcpy(peer_info.peer_addr, mac, ESP_NOW_ETH_ALEN);
+
+    if (!is_broadcast) {
+        memcpy(peer_info.lmk, s_lmk_key, ESP_NOW_KEY_LEN);
+    }
 
     esp_err_t ret = esp_now_add_peer(&peer_info);
     if (ret != ESP_OK) {
@@ -46,7 +53,8 @@ static bool ensure_peer_registered(const uint8_t *mac) {
         return false;
     }
 
-    ESP_LOGI(TAG, "ESP-NOW peer registered successfully: %02X:%02X:%02X:%02X:%02X:%02X",
+    ESP_LOGI(TAG, "ESP-NOW peer registered successfully (%s): %02X:%02X:%02X:%02X:%02X:%02X",
+             is_broadcast ? "Plain Broadcast" : "AES-128 Encrypted Unicast",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     return true;
 }
@@ -105,9 +113,11 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
 
     switch (pkt->msg_type) {
         case KEYFOB_MSG_PING: {
-            // Ping syncs baseline sequence counter
-            s_last_rx_seq = pkt->seq;
-            s_has_initial_seq = true;
+            // Ping only advances sequence forward (or syncs on fresh boot / large wrap)
+            if (!s_has_initial_seq || (int32_t)(pkt->seq - s_last_rx_seq) > 0 || (int32_t)(pkt->seq - s_last_rx_seq) < -30000) {
+                s_last_rx_seq = pkt->seq;
+                s_has_initial_seq = true;
+            }
 
             // Reply with Pong echoing exact sequence number and auth token
             keyfob_packet_t pong = {
@@ -154,6 +164,38 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
 
             if (s_rx_callback) {
                 s_rx_callback(event_buf, payload_buf, rssi);
+            }
+            break;
+        }
+
+        case KEYFOB_MSG_PRESENCE: {
+            // Security Check 3: Anti-Replay Attack Protection for Presence
+            if (s_has_initial_seq) {
+                int32_t diff = (int32_t)(pkt->seq - s_last_rx_seq);
+                if (diff <= 0 && diff > -30000) {
+                    ESP_LOGW(TAG, "[SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate presence seq %u", pkt->seq);
+                    return;
+                }
+            }
+            s_last_rx_seq = pkt->seq;
+            s_has_initial_seq = true;
+
+            if (pkt->flags & 0x01) {
+                keyfob_packet_t ack = {
+                    .magic = KEYFOB_COMM_MAGIC,
+                    .auth_token = KEYFOB_COMM_AUTH_TOKEN,
+                    .seq = pkt->seq,
+                    .msg_type = KEYFOB_MSG_PRESENCE,
+                    .flags = 0,
+                    .payload_len = 0,
+                };
+                snprintf(ack.event, sizeof(ack.event), "presence");
+                esp_now_send(src_mac, (const uint8_t *)&ack, sizeof(ack));
+            }
+
+            ESP_LOGI(TAG, "[PKE Motion Presence] Keyfob is active & moving nearby (RSSI: %d dBm)", rssi);
+            if (s_rx_callback) {
+                s_rx_callback("presence", "[]", rssi);
             }
             break;
         }

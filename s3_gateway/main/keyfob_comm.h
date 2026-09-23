@@ -24,7 +24,8 @@ typedef enum {
     KEYFOB_MSG_EVENT = 0,     // Event with dynamic args/JSON payload
     KEYFOB_MSG_EVENT_ACK = 1, // Event delivery confirmation
     KEYFOB_MSG_PING = 2,      // Keep-alive Ping
-    KEYFOB_MSG_PONG = 3       // Pong response
+    KEYFOB_MSG_PONG = 3,      // Pong response
+    KEYFOB_MSG_PRESENCE = 4   // Motion Wakeup Proximity Beacon (PKE)
 } keyfob_msg_type_t;
 
 typedef struct __attribute__((packed)) {

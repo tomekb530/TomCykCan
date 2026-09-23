@@ -5,6 +5,7 @@
 #include "lua_engine.h"
 #include "common_defs.h"
 #include "keyfob_comm.h"
+#include "wifi_manager.h"
 #include "cJSON.h"
 #include "lua.h"
 #include "lauxlib.h"
@@ -568,6 +569,25 @@ static int lua_keyfob_ping(lua_State *ls) {
   return 1;
 }
 
+// Lua: setHotspot(enabled) or setWifiAp(enabled) -> bool
+static int lua_set_hotspot(lua_State *ls) {
+  if (lua_gettop(ls) < 1) {
+    lua_pushboolean(ls, 0);
+    lua_pushstring(ls, "Oczekiwano parametru boolean (true = wlacz, false = wylacz)");
+    return 2;
+  }
+  bool enabled = lua_toboolean(ls, 1);
+  esp_err_t err = wifi_set_ap_enabled(enabled);
+  lua_pushboolean(ls, err == ESP_OK);
+  return 1;
+}
+
+// Lua: isHotspotEnabled() or isWifiAp() -> bool
+static int lua_is_hotspot_enabled(lua_State *ls) {
+  lua_pushboolean(ls, wifi_is_ap_enabled());
+  return 1;
+}
+
 static void setup_lua_vm(void) {
   for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
     spam_slots[i].active = false;
@@ -609,6 +629,11 @@ static void setup_lua_vm(void) {
     lua_register(L, "keyfobSend", lua_keyfob_send);
     lua_register(L, "isKeyfobOnline", lua_keyfob_is_online);
     lua_register(L, "keyfobPing", lua_keyfob_ping);
+    lua_register(L, "setHotspot", lua_set_hotspot);
+    lua_register(L, "setWifiAp", lua_set_hotspot);
+    lua_register(L, "isHotspotEnabled", lua_is_hotspot_enabled);
+    lua_register(L, "isHotspot", lua_is_hotspot_enabled);
+    lua_register(L, "isWifiAp", lua_is_hotspot_enabled);
   }
 }
 
