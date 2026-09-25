@@ -4,7 +4,9 @@
 #include "esp_wifi.h"
 #include "esp_mac.h"
 #include "esp_timer.h"
+#include "esp_random.h"
 #include "esp_idf_version.h"
+#include "mbedtls/aes.h"
 #include "freertos/FreeRTOS.h"
 #include "freertos/semphr.h"
 #include <string.h>
@@ -25,6 +27,30 @@ static SemaphoreHandle_t s_comm_mutex = NULL;
 
 static uint32_t s_last_rx_seq = 0;
 static bool s_has_initial_seq = false;
+
+// Challenge-Response Session Nonce State
+static uint64_t s_active_nonce = 0;
+static uint64_t s_nonce_issue_time_us = 0;
+static uint8_t s_nonce_mac[ESP_NOW_ETH_ALEN] = {0};
+
+/**
+ * @brief Computes 16-byte cryptographic signature using hardware-accelerated AES-128
+ */
+static void compute_auth_signature(const uint8_t *key, uint64_t nonce, uint32_t auth_token, const char *event, uint8_t *out_sig) {
+    uint8_t block[16] = {0};
+    memcpy(block, &nonce, sizeof(nonce)); // 8 bytes
+    memcpy(block + 8, &auth_token, sizeof(auth_token)); // 4 bytes
+    if (event) {
+        for (size_t i = 0; i < 4 && event[i]; i++) {
+            block[12 + i] = (uint8_t)event[i];
+        }
+    }
+    mbedtls_aes_context ctx;
+    mbedtls_aes_init(&ctx);
+    mbedtls_aes_setkey_enc(&ctx, key, 128);
+    mbedtls_aes_crypt_ecb(&ctx, MBEDTLS_AES_ENCRYPT, block, out_sig);
+    mbedtls_aes_free(&ctx);
+}
 
 static bool ensure_peer_registered(const uint8_t *mac) {
     if (!mac) return false;
@@ -60,7 +86,7 @@ static bool ensure_peer_registered(const uint8_t *mac) {
 }
 
 static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int len, int rssi) {
-    if (len < sizeof(keyfob_packet_t) - KEYFOB_MAX_PAYLOAD_LEN) {
+    if (len < (int)(sizeof(keyfob_packet_t) - KEYFOB_MAX_PAYLOAD_LEN)) {
         return;
     }
 
@@ -86,6 +112,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
         return;
     }
 
+    uint64_t prev_seen_us = s_last_seen_us;
     if (!s_has_peer) {
         memcpy(s_peer_mac, src_mac, ESP_NOW_ETH_ALEN);
         s_has_peer = true;
@@ -112,14 +139,97 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
              pkt->msg_type, pkt->seq, event_buf, rssi);
 
     switch (pkt->msg_type) {
-        case KEYFOB_MSG_PING: {
-            // Ping only advances sequence forward (or syncs on fresh boot / large wrap)
-            if (!s_has_initial_seq || (int32_t)(pkt->seq - s_last_rx_seq) > 0 || (int32_t)(pkt->seq - s_last_rx_seq) < -30000) {
-                s_last_rx_seq = pkt->seq;
-                s_has_initial_seq = true;
+        case KEYFOB_MSG_CHALLENGE_REQ: {
+            // Pilot requests Challenge (Nonce) for a command/presence
+            uint64_t rand_nonce = 0;
+            while (rand_nonce == 0) {
+                rand_nonce = ((uint64_t)esp_random() << 32) | esp_random();
             }
 
-            // Reply with Pong echoing exact sequence number and auth token
+            s_active_nonce = rand_nonce;
+            s_nonce_issue_time_us = esp_timer_get_time();
+            memcpy(s_nonce_mac, src_mac, ESP_NOW_ETH_ALEN);
+
+            keyfob_packet_t challenge = {
+                .magic = KEYFOB_COMM_MAGIC,
+                .auth_token = KEYFOB_COMM_AUTH_TOKEN,
+                .seq = pkt->seq,
+                .msg_type = KEYFOB_MSG_CHALLENGE,
+                .flags = 0,
+                .nonce = rand_nonce,
+                .payload_len = 0,
+            };
+            snprintf(challenge.event, sizeof(challenge.event), "%s", event_buf);
+            esp_now_send(src_mac, (const uint8_t *)&challenge, sizeof(challenge));
+            ESP_LOGI(TAG, "[Challenge Issued] Sent Nonce 0x%016llX to %02X:%02X:%02X:%02X:%02X:%02X for action '%s'",
+                     (unsigned long long)rand_nonce, src_mac[0], src_mac[1], src_mac[2], src_mac[3], src_mac[4], src_mac[5], event_buf);
+            break;
+        }
+
+        case KEYFOB_MSG_AUTH_RESPONSE: {
+            // Pilot submits signed Nonce + Event
+            uint64_t now_us = esp_timer_get_time();
+            uint64_t age_us = (now_us >= s_nonce_issue_time_us) ? (now_us - s_nonce_issue_time_us) : UINT64_MAX;
+
+            if (s_active_nonce == 0 || pkt->nonce != s_active_nonce) {
+                ESP_LOGW(TAG, "[SECURITY ALERT] Rejected Auth Response: Nonce mismatch (Got: 0x%016llX, Expected: 0x%016llX)",
+                         (unsigned long long)pkt->nonce, (unsigned long long)s_active_nonce);
+                return;
+            }
+
+            if (age_us > 600000ULL) { // 600ms maximum valid window
+                ESP_LOGW(TAG, "[SECURITY ALERT] Rejected Auth Response: Nonce expired (Age: %lu ms)", (unsigned long)(age_us / 1000));
+                s_active_nonce = 0; // Invalidate
+                return;
+            }
+
+            if (memcmp(s_nonce_mac, src_mac, ESP_NOW_ETH_ALEN) != 0) {
+                ESP_LOGW(TAG, "[SECURITY ALERT] Rejected Auth Response: MAC mismatch for issued nonce");
+                return;
+            }
+
+            // Verify AES-128 Signature
+            uint8_t expected_sig[16] = {0};
+            compute_auth_signature(s_lmk_key, pkt->nonce, KEYFOB_COMM_AUTH_TOKEN, event_buf, expected_sig);
+
+            if (memcmp(expected_sig, pkt->signature, 16) != 0) {
+                ESP_LOGW(TAG, "[SECURITY ALERT] Cryptographic SIGNATURE VERIFICATION FAILED for event '%s'!", event_buf);
+                return;
+            }
+
+            // Signature verified! Invalidate Nonce so it can NEVER be reused (Zero Replay Attack)
+            s_active_nonce = 0;
+            s_last_rx_seq = pkt->seq;
+            s_has_initial_seq = true;
+
+            ESP_LOGI(TAG, "[SECURE AUTH OK] Verified event '%s' from %02X:%02X:%02X:%02X:%02X:%02X (RSSI: %d dBm, Age: %lu ms)",
+                     event_buf, src_mac[0], src_mac[1], src_mac[2], src_mac[3], src_mac[4], src_mac[5],
+                     rssi, (unsigned long)(age_us / 1000));
+
+            // Reply with ACK
+            keyfob_packet_t ack = {
+                .magic = KEYFOB_COMM_MAGIC,
+                .auth_token = KEYFOB_COMM_AUTH_TOKEN,
+                .seq = pkt->seq,
+                .msg_type = KEYFOB_MSG_EVENT_ACK,
+                .flags = 0,
+                .payload_len = 0,
+            };
+            snprintf(ack.event, sizeof(ack.event), "%s", event_buf);
+            esp_now_send(src_mac, (const uint8_t *)&ack, sizeof(ack));
+
+            if (s_rx_callback) {
+                s_rx_callback(event_buf, payload_buf, rssi);
+            }
+            break;
+        }
+
+        case KEYFOB_MSG_PING: {
+            // Ping always resyncs sequence baseline
+            s_last_rx_seq = pkt->seq;
+            s_has_initial_seq = true;
+
+            // Reply with Pong
             keyfob_packet_t pong = {
                 .magic = KEYFOB_COMM_MAGIC,
                 .auth_token = KEYFOB_COMM_AUTH_TOKEN,
@@ -136,20 +246,20 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
         }
 
         case KEYFOB_MSG_EVENT: {
-            // Security Check 3: Anti-Replay Attack Protection (Rolling Sequence Counter)
-            if (s_has_initial_seq) {
+            // Rolling Sequence Counter with Inactivity / Reboot Resync
+            uint64_t silence_ms = (esp_timer_get_time() >= prev_seen_us) ? (esp_timer_get_time() - prev_seen_us) / 1000ULL : 0;
+            if (s_has_initial_seq && silence_ms < 10000 && pkt->seq > 10) {
                 int32_t diff = (int32_t)(pkt->seq - s_last_rx_seq);
                 if (diff <= 0 && diff > -30000) {
-                    ESP_LOGW(TAG, "[SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected old/duplicate seq %u (expected > %lu) for event '%s'",
+                    ESP_LOGW(TAG, "[SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate seq %u (expected > %lu) for event '%s'",
                              pkt->seq, (unsigned long)s_last_rx_seq, event_buf);
-                    return; // Drop replayed packet!
+                    return;
                 }
             }
             s_last_rx_seq = pkt->seq;
             s_has_initial_seq = true;
 
             if (pkt->flags & 0x01) {
-                // Acknowledgment requested
                 keyfob_packet_t ack = {
                     .magic = KEYFOB_COMM_MAGIC,
                     .auth_token = KEYFOB_COMM_AUTH_TOKEN,
@@ -169,14 +279,6 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
         }
 
         case KEYFOB_MSG_PRESENCE: {
-            // Security Check 3: Anti-Replay Attack Protection for Presence
-            if (s_has_initial_seq) {
-                int32_t diff = (int32_t)(pkt->seq - s_last_rx_seq);
-                if (diff <= 0 && diff > -30000) {
-                    ESP_LOGW(TAG, "[SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate presence seq %u", pkt->seq);
-                    return;
-                }
-            }
             s_last_rx_seq = pkt->seq;
             s_has_initial_seq = true;
 
@@ -193,7 +295,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
                 esp_now_send(src_mac, (const uint8_t *)&ack, sizeof(ack));
             }
 
-            ESP_LOGI(TAG, "[PKE Motion Presence] Keyfob is active & moving nearby (RSSI: %d dBm)", rssi);
+            ESP_LOGI(TAG, "[PKE Motion Presence] Keyfob is active & nearby (RSSI: %d dBm)", rssi);
             if (s_rx_callback) {
                 s_rx_callback("presence", "[]", rssi);
             }

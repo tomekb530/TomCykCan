@@ -102,7 +102,7 @@ static void send_ws2812_grb(uint8_t r, uint8_t g, uint8_t b) {
 
   rmt_transmit_config_t tx_config = {.loop_count = 0};
   rmt_transmit(ws2812_rmt_chan, ws2812_copy_encoder, symbols, sizeof(symbols), &tx_config);
-  rmt_tx_wait_all_done(ws2812_rmt_chan, pdMS_TO_TICKS(10));
+  rmt_tx_wait_all_done(ws2812_rmt_chan, pdMS_TO_TICKS(50));
 }
 
 static int lua_set_led(lua_State *ls) {

@@ -2,56 +2,108 @@
 #include <string.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
+#include "freertos/queue.h"
+#include "driver/gpio.h"
 #include "esp_log.h"
+#include "esp_sleep.h"
+#include "esp_timer.h"
 #include "nvs_flash.h"
 #include "keyfob_comm.h"
 
 static const char *TAG = "KEYFOB_MAIN";
 
-// Callback triggered whenever Gateway S3 sends an event to this Keyfob
+// =========================================================================
+// GPIO Pin Definitions (Dostosuj do swojej płytki / pinoutu)
+// =========================================================================
+#define GPIO_VIBRATION_PIN    GPIO_NUM_3   // Czujnik wstrząsu / wibracji (SW-420 / SW-18020P)
+#define GPIO_BTN_UNLOCK       GPIO_NUM_4   // Przycisk Otwierania (Unlock / Button 1)
+#define GPIO_BTN_LOCK         GPIO_NUM_5   // Przycisk Zamykania (Lock / Button 2)
+#define GPIO_BTN_TRUNK        GPIO_NUM_6   // Przycisk Bagażnika (Trunk / Button 3)
+#define GPIO_STATUS_LED       GPIO_NUM_8   // Dioda LED sygnalizująca akcję (opcjonalna)
+
+#define IDLE_SLEEP_TIMEOUT_MS 8000ULL      // Czas bezczynności przed wejściem w Deep Sleep (8s)
+
+static QueueHandle_t s_gpio_evt_queue = NULL;
+static uint64_t s_last_activity_us = 0;
+
+static void IRAM_ATTR gpio_isr_handler(void *arg) {
+    uint32_t gpio_num = (uint32_t)arg;
+    xQueueSendFromISR(s_gpio_evt_queue, &gpio_num, NULL);
+}
+
+// Callback wywoływany gdy Bramka S3 w aucie przyśle powiadomienie do pilota
 static void on_gateway_event_received(const char *event_name, const char *payload_json, int rssi) {
-    ESP_LOGI(TAG, ">>> EVENT RECEIVED FROM GATEWAY S3 <<<");
+    ESP_LOGI(TAG, ">>> EVENT ODEBRANY Z BRAMKI S3 <<<");
     ESP_LOGI(TAG, "  Event:   '%s'", event_name);
     ESP_LOGI(TAG, "  Payload: '%s'", payload_json);
     ESP_LOGI(TAG, "  RSSI:    %d dBm", rssi);
-
-    // Example: Handling commands from Lua on Gateway
-    if (strcmp(event_name, "ack") == 0) {
-        ESP_LOGI(TAG, "Gateway acknowledged command! Result: %s", payload_json);
-    } else if (strcmp(event_name, "setLed") == 0) {
-        ESP_LOGI(TAG, "Gateway requested LED color update: %s", payload_json);
-    }
 }
 
-// Example periodic task or button handler
-static void keyfob_demo_task(void *pvParameters) {
-    int counter = 0;
+// Główny task obsługi przycisków i czujnika wstrząsu
+static void keyfob_worker_task(void *pvParameters) {
+    uint32_t io_num;
+    s_last_activity_us = esp_timer_get_time();
+
+    // Jeśli wybudziliśmy się z Deep Sleep wstrząsem, wyślij natychmiast secure presence probe
+    esp_sleep_wakeup_cause_t wakeup_reason = esp_sleep_get_wakeup_cause();
+    if (wakeup_reason == ESP_SLEEP_WAKEUP_GPIO || wakeup_reason == ESP_SLEEP_WAKEUP_EXT0 || wakeup_reason == ESP_SLEEP_WAKEUP_EXT1) {
+        ESP_LOGI(TAG, "[WAKEUP] Wybudzono z Deep Sleep (wstrząs/przycisk)! Wysyłam PKE Probe...");
+        keyfob_comm_send_secure_action("presence", "[]", 500);
+        s_last_activity_us = esp_timer_get_time();
+    }
+
     while (1) {
-        vTaskDelay(pdMS_TO_TICKS(5000));
+        // Czekaj na zdarzenie GPIO przez 100ms
+        if (xQueueReceive(s_gpio_evt_queue, &io_num, pdMS_TO_TICKS(100))) {
+            s_last_activity_us = esp_timer_get_time();
+            vTaskDelay(pdMS_TO_TICKS(30)); // Debounce 30ms
 
-        uint32_t ms_ago = 0;
-        int8_t rssi = 0;
-        bool online = keyfob_comm_is_online(&ms_ago, &rssi);
+            int level = gpio_get_level(io_num);
+            ESP_LOGI(TAG, "[GPIO EVENT] Pin %lu, Level: %d", (unsigned long)io_num, level);
 
-        ESP_LOGI(TAG, "Gateway Status: %s (Last seen: %lu ms ago, RSSI: %d dBm)",
-                 online ? "ONLINE" : "OFFLINE", (unsigned long)ms_ago, rssi);
+            if (io_num == GPIO_VIBRATION_PIN) {
+                // Wykryto wstrząs / ruch - wyślij bezpieczną obecność (Walk-up PKE)
+                ESP_LOGI(TAG, "[Motion Sensor] Wykryto ruch (wstrząs) -> Challenge-Response 'presence'");
+                keyfob_comm_send_secure_action("presence", "[]", 400);
 
-        // Example 1: Send button event with dynamic arguments: [button_id, is_pressed, counter]
-        char payload[100];
-        snprintf(payload, sizeof(payload), "[1, true, %d]", ++counter);
-        ESP_LOGI(TAG, "Sending 'button' event with payload: %s", payload);
-        keyfob_comm_send_event("button", payload);
+            } else if (level == 0) { // Przycisk wciśnięty (zwarty do GND)
+                if (io_num == GPIO_BTN_UNLOCK) {
+                    ESP_LOGI(TAG, "[Button] UNLOCK wciśnięty -> Challenge-Response 'unlock'");
+                    keyfob_comm_send_secure_action("unlock", "[]", 600);
+                } else if (io_num == GPIO_BTN_LOCK) {
+                    ESP_LOGI(TAG, "[Button] LOCK wciśnięty -> Challenge-Response 'lock'");
+                    keyfob_comm_send_secure_action("lock", "[]", 600);
+                } else if (io_num == GPIO_BTN_TRUNK) {
+                    ESP_LOGI(TAG, "[Button] TRUNK wciśnięty -> Challenge-Response 'trunk'");
+                    keyfob_comm_send_secure_action("trunk", "[]", 600);
+                }
+            }
+        }
 
-        // Example 2: Send trunk/lock event
-        // keyfob_comm_send_event("trunk", "[]");
-        // keyfob_comm_send_event("lock", "{\"doors\":\"all\",\"chirp\":true}");
+        // Sprawdź czy minął czas bezczynności do Deep Sleep
+        uint64_t now_us = esp_timer_get_time();
+        if ((now_us - s_last_activity_us) > (IDLE_SLEEP_TIMEOUT_MS * 1000ULL)) {
+            ESP_LOGI(TAG, "[POWER SAVE] Brak aktywności przez %llu s -> Przechodzę w Deep Sleep...", IDLE_SLEEP_TIMEOUT_MS / 1000ULL);
+            vTaskDelay(pdMS_TO_TICKS(50));
+
+            // Skonfiguruj piny wybudzające (czujnik wstrząsu oraz przyciski)
+            uint64_t wakeup_pin_mask = (1ULL << GPIO_VIBRATION_PIN) |
+                                       (1ULL << GPIO_BTN_UNLOCK) |
+                                       (1ULL << GPIO_BTN_LOCK) |
+                                       (1ULL << GPIO_BTN_TRUNK);
+
+            esp_deep_sleep_enable_gpio_wakeup(wakeup_pin_mask, ESP_GPIO_WAKEUP_GPIO_LOW);
+            esp_deep_sleep_start();
+        }
     }
 }
 
 void app_main(void) {
-    ESP_LOGI(TAG, "Starting ESP32-S3 Wireless KeyFob...");
+    ESP_LOGI(TAG, "=================================================");
+    ESP_LOGI(TAG, "  ESP32 Secure KeyFob (Challenge-Response + PKE) ");
+    ESP_LOGI(TAG, "=================================================");
 
-    // Initialize NVS
+    // Inicjalizacja pamięci NVS
     esp_err_t ret = nvs_flash_init();
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         ESP_ERROR_CHECK(nvs_flash_erase());
@@ -59,9 +111,32 @@ void app_main(void) {
     }
     ESP_ERROR_CHECK(ret);
 
-    // Initialize Encrypted ESP-NOW communication with Gateway S3
+    // Kolejka zdarzeń GPIO
+    s_gpio_evt_queue = xQueueCreate(10, sizeof(uint32_t));
+
+    // Konfiguracja GPIO wejściowych (z Pull-Up)
+    gpio_config_t io_conf = {
+        .intr_type = GPIO_INTR_ANYEDGE,
+        .pin_bit_mask = (1ULL << GPIO_VIBRATION_PIN) |
+                        (1ULL << GPIO_BTN_UNLOCK) |
+                        (1ULL << GPIO_BTN_LOCK) |
+                        (1ULL << GPIO_BTN_TRUNK),
+        .mode = GPIO_MODE_INPUT,
+        .pull_up_en = GPIO_PULLUP_ENABLE,
+        .pull_down_en = GPIO_PULLDOWN_DISABLE,
+    };
+    gpio_config(&io_conf);
+
+    // Instalacja obsługi przerwań GPIO
+    gpio_install_isr_service(0);
+    gpio_isr_handler_add(GPIO_VIBRATION_PIN, gpio_isr_handler, (void *)GPIO_VIBRATION_PIN);
+    gpio_isr_handler_add(GPIO_BTN_UNLOCK, gpio_isr_handler, (void *)GPIO_BTN_UNLOCK);
+    gpio_isr_handler_add(GPIO_BTN_LOCK, gpio_isr_handler, (void *)GPIO_BTN_LOCK);
+    gpio_isr_handler_add(GPIO_BTN_TRUNK, gpio_isr_handler, (void *)GPIO_BTN_TRUNK);
+
+    // Inicjalizacja szyfrowanego łącza ESP-NOW z obsługą Challenge-Response
     ESP_ERROR_CHECK(init_keyfob_comm(on_gateway_event_received));
 
-    // Create demo/button worker task
-    xTaskCreate(keyfob_demo_task, "keyfob_demo", 4096, NULL, 5, NULL);
+    // Uruchomienie głównego taska pilota
+    xTaskCreate(keyfob_worker_task, "keyfob_worker", 4096, NULL, 5, NULL);
 }
