@@ -1,0 +1,100 @@
+E (41003) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (41003) S3_LUA: [Lua API] keyFobStatus(3, true) -> GPIO 7 set to 0 (GND)
+I (41113) S3_LUA: [Lua API] keyFobStatus(3, false) -> GPIO 7 set to 1 (High-Z)
+E (41113) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (41113) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 24 | Event: 'lock' | RSSI: -52 dBm
+I (41123) S3_MAIN: [KeyFob Link] Received Event: 'lock' (RSSI: -52 dBm) -> Dispatching to Lua
+I (42093) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 25 | Event: 'button' | RSSI: -51 dBm
+I (42093) S3_MAIN: [KeyFob Link] Received Event: 'button' (RSSI: -51 dBm) -> Dispatching to Lua
+E (42103) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42103) S3_LUA: [Lua API] keyFobStatus(1, true) -> GPIO 9 set to 0 (GND)
+I (42213) S3_LUA: [Lua API] keyFobStatus(1, false) -> GPIO 9 set to 1 (High-Z)
+E (42213) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42213) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 26 | Event: 'unlock' | RSSI: -51 dBm
+I (42223) S3_MAIN: [KeyFob Link] Received Event: 'unlock' (RSSI: -51 dBm) -> Dispatching to Lua
+I (42353) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 27 | Event: 'button' | RSSI: -50 dBm
+I (42353) S3_MAIN: [KeyFob Link] Received Event: 'button' (RSSI: -50 dBm) -> Dispatching to Lua
+E (42353) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42363) S3_LUA: [Lua API] keyFobStatus(1, true) -> GPIO 9 set to 0 (GND)
+I (42473) S3_LUA: [Lua API] keyFobStatus(1, false) -> GPIO 9 set to 1 (High-Z)
+E (42473) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42473) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 28 | Event: 'unlock' | RSSI: -50 dBm
+I (42483) S3_MAIN: [KeyFob Link] Received Event: 'unlock' (RSSI: -50 dBm) -> Dispatching to Lua
+I (42533) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 29 | Event: 'button' | RSSI: -50 dBm
+I (42533) S3_MAIN: [KeyFob Link] Received Event: 'button' (RSSI: -50 dBm) -> Dispatching to Lua
+E (42533) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42543) S3_LUA: [Lua API] keyFobStatus(1, true) -> GPIO 9 set to 0 (GND)
+I (42653) S3_LUA: [Lua API] keyFobStatus(1, false) -> GPIO 9 set to 1 (High-Z)
+E (42653) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42653) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 30 | Event: 'unlock' | RSSI: -50 dBm
+I (42663) S3_MAIN: [KeyFob Link] Received Event: 'unlock' (RSSI: -50 dBm) -> Dispatching to Lua
+I (42713) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 31 | Event: 'button' | RSSI: -50 dBm
+I (42713) S3_MAIN: [KeyFob Link] Received Event: 'button' (RSSI: -50 dBm) -> Dispatching to Lua
+E (42713) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42723) S3_LUA: [Lua API] keyFobStatus(1, true) -> GPIO 9 set to 0 (GND)
+I (42823) S3_LUA: [Lua API] keyFobStatus(1, false) -> GPIO 9 set to 1 (High-Z)
+E (42823) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42823) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 32 | Event: 'unlock' | RSSI: -50 dBm
+I (42833) S3_MAIN: [KeyFob Link] Received Event: 'unlock' (RSSI: -50 dBm) -> Dispatching to Lua
+I (42853) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 33 | Event: 'button' | RSSI: -50 dBm
+I (42853) S3_MAIN: [KeyFob Link] Received Event: 'button' (RSSI: -50 dBm) -> Dispatching to Lua
+E (42853) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42863) S3_LUA: [Lua API] keyFobStatus(1, true) -> GPIO 9 set to 0 (GND)
+I (42963) S3_LUA: [Lua API] keyFobStatus(1, false) -> GPIO 9 set to 1 (High-Z)
+E (42963) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (42963) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 34 | Event: 'unlock' | RSSI: -50 dBm
+I (42973) S3_MAIN: [KeyFob Link] Received Event: 'unlock' (RSSI: -50 dBm) -> Dispatching to Lua
+I (43013) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 35 | Event: 'button' | RSSI: -50 dBm
+I (43013) S3_MAIN: [KeyFob Link] Received Event: 'button' (RSSI: -50 dBm) -> Dispatching to Lua
+E (43023) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (43023) S3_LUA: [Lua API] keyFobStatus(1, true) -> GPIO 9 set to 0 (GND)
+I (43133) S3_LUA: [Lua API] keyFobStatus(1, false) -> GPIO 9 set to 1 (High-Z)
+E (43133) rmt: rmt_tx_wait_all_done(588): flush timeout
+I (43133) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 36 | Event: 'unlock' | RSSI: -50 dBm
+I (43143) S3_MAIN: [KeyFob Link] Received Event: 'unlock' (RSSI: -50 dBm) -> Dispatching to Lua
+I (43453) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 37 | Event: 'ping' | RSSI: -49 dBm
+I (43453) KEYFOB_COMM: [TX PONG] Sent pong (seq 37) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (45953) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 38 | Event: 'ping' | RSSI: -71 dBm
+I (45963) KEYFOB_COMM: [TX PONG] Sent pong (seq 38) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (48453) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 39 | Event: 'ping' | RSSI: -72 dBm
+I (48453) KEYFOB_COMM: [TX PONG] Sent pong (seq 39) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (50953) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 40 | Event: 'ping' | RSSI: -51 dBm
+I (50953) KEYFOB_COMM: [TX PONG] Sent pong (seq 40) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (53453) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 41 | Event: 'ping' | RSSI: -49 dBm
+I (53453) KEYFOB_COMM: [TX PONG] Sent pong (seq 41) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (55953) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 42 | Event: 'ping' | RSSI: -49 dBm
+I (55953) KEYFOB_COMM: [TX PONG] Sent pong (seq 42) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (58453) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 43 | Event: 'ping' | RSSI: -49 dBm
+I (58453) KEYFOB_COMM: [TX PONG] Sent pong (seq 43) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (60953) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 44 | Event: 'ping' | RSSI: -50 dBm
+I (60953) KEYFOB_COMM: [TX PONG] Sent pong (seq 44) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (63453) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 45 | Event: 'ping' | RSSI: -51 dBm
+I (63453) KEYFOB_COMM: [TX PONG] Sent pong (seq 45) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (65953) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 46 | Event: 'ping' | RSSI: -51 dBm
+I (65953) KEYFOB_COMM: [TX PONG] Sent pong (seq 46) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (75683) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 4 | Seq: 1 | Event: 'presence' | RSSI: -62 dBm
+W (75683) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate presence seq 1
+I (76763) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 4 | Seq: 1 | Event: 'presence' | RSSI: -58 dBm
+W (76763) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate presence seq 1
+I (115293) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 4 | Seq: 1 | Event: 'presence' | RSSI: -35 dBm
+W (115293) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate presence seq 1
+I (116503) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 4 | Seq: 1 | Event: 'presence' | RSSI: -52 dBm
+W (116503) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected duplicate presence seq 1
+I (138003) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 2 | Event: 'button' | RSSI: -70 dBm
+W (138003) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected old/duplicate seq 2 (expected > 46) for event 'button'
+I (139483) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 4 | Event: 'ping' | RSSI: -67 dBm
+I (139483) KEYFOB_COMM: [TX PONG] Sent pong (seq 4) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (140743) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 5 | Event: 'button' | RSSI: -61 dBm
+W (140743) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected old/duplicate seq 5 (expected > 46) for event 'button'
+I (140753) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 6 | Event: 'unlock' | RSSI: -62 dBm
+W (140763) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected old/duplicate seq 6 (expected > 46) for event 'unlock'
+I (141983) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 7 | Event: 'ping' | RSSI: -60 dBm
+I (141983) KEYFOB_COMM: [TX PONG] Sent pong (seq 7) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (142263) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 8 | Event: 'button' | RSSI: -57 dBm
+W (142263) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected old/duplicate seq 8 (expected > 46) for event 'button'
+I (142273) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 0 | Seq: 9 | Event: 'unlock' | RSSI: -57 dBm
+W (142283) KEYFOB_COMM: [SECURITY ALERT] REPLAY ATTACK BLOCKED! Rejected old/duplicate seq 9 (expected > 46) for event 'unlock'
+I (144483) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 10 | Event: 'ping' | RSSI: -55 dBm
+I (144483) KEYFOB_COMM: [TX PONG] Sent pong (seq 10) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
+I (146983) KEYFOB_COMM: [RX] From 80:B5:4E:DA:B9:08 | Type: 2 | Seq: 11 | Event: 'ping' | RSSI: -37 dBm
+I (146983) KEYFOB_COMM: [TX PONG] Sent pong (seq 11) to 80:B5:4E:DA:B9:08 (status: ESP_OK)
