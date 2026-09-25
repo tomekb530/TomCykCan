@@ -1,6 +1,7 @@
 #include "common_defs.h"
 #include "esp_timer.h"
 #include "wifi_manager.h"
+#include "keyfob_comm.h"
 
 static const char *TAG = "S3_WIFI";
 static bool s_ap_enabled = true;
@@ -19,7 +20,7 @@ void wifi_init_ap(void) {
         .ap = {
             .ssid = WIFI_SSID,
             .ssid_len = strlen(WIFI_SSID),
-            .channel = 1,
+            .channel = KEYFOB_WIFI_CHANNEL,
             .password = WIFI_PASS,
             .max_connection = 4,
             .authmode = WIFI_AUTH_WPA2_PSK,
@@ -36,7 +37,7 @@ void wifi_init_ap(void) {
     ESP_ERROR_CHECK(esp_wifi_set_ps(WIFI_PS_NONE)); // Full throughput without power save latency
 
     s_ap_enabled = true;
-    ESP_LOGI(TAG, "Wi-Fi AP started. SSID: %s, Pass: %s (Channel: 1)", WIFI_SSID, WIFI_PASS);
+    ESP_LOGI(TAG, "Wi-Fi AP started. SSID: %s, Pass: %s (Channel: %d)", WIFI_SSID, WIFI_PASS, KEYFOB_WIFI_CHANNEL);
 }
 
 esp_err_t wifi_set_ap_enabled(bool enabled) {
@@ -52,6 +53,10 @@ esp_err_t wifi_set_ap_enabled(bool enabled) {
     wifi_mode_t new_mode = enabled ? WIFI_MODE_APSTA : WIFI_MODE_STA;
     esp_err_t err = esp_wifi_set_mode(new_mode);
     if (err == ESP_OK) {
+        if (!enabled) {
+            // Keep radio locked to KeyFob ESP-NOW channel in STA-only mode
+            esp_wifi_set_channel(KEYFOB_WIFI_CHANNEL, WIFI_SECOND_CHAN_NONE);
+        }
         s_ap_enabled = enabled;
         ESP_LOGI(TAG, "Wi-Fi Hotspot (AP) changed: %s (Mode: %s)",
                  enabled ? "ENABLED" : "DISABLED",

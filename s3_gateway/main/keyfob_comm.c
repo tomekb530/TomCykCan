@@ -37,7 +37,7 @@ static bool ensure_peer_registered(const uint8_t *mac) {
 
     esp_now_peer_info_t peer_info = {
         .channel = KEYFOB_WIFI_CHANNEL,
-        .ifidx = WIFI_IF_AP,
+        .ifidx = WIFI_IF_STA,
         .encrypt = !is_broadcast, // Enable hardware AES-128 encryption on Unicast peers
     };
     memcpy(peer_info.peer_addr, mac, ESP_NOW_ETH_ALEN);
