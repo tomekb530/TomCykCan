@@ -708,6 +708,254 @@
             z-index: 2;
             resize: none;
         }
+
+        .code-editor-container textarea::selection {
+            background: rgba(0, 229, 255, 0.35);
+            color: transparent;
+        }
+
+        /* ==================== LUA API REFERENCE & CHEAT SHEET ==================== */
+        .lua-docs-card {
+            margin-top: 1.5rem;
+            border: 1px solid var(--border-color);
+            background: var(--bg-panel);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border-radius: 12px;
+            padding: 1.25rem 1.5rem;
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.2);
+            transition: border-color 0.3s ease;
+        }
+
+        .lua-docs-card:hover {
+            border-color: var(--border-glow);
+        }
+
+        .lua-docs-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 1.25rem;
+        }
+
+        .lua-docs-title {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .lua-docs-search-wrap {
+            position: relative;
+            flex: 1;
+            min-width: 200px;
+            max-width: 380px;
+        }
+
+        .lua-docs-search-wrap input {
+            width: 100%;
+            background: rgba(0, 0, 0, 0.35);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            padding: 0.45rem 0.8rem 0.45rem 2.2rem;
+            color: var(--text-primary);
+            font-size: 0.85rem;
+            transition: all 0.2s ease;
+        }
+
+        .lua-docs-search-wrap input:focus {
+            outline: none;
+            border-color: var(--neon-blue);
+            box-shadow: 0 0 10px rgba(0, 229, 255, 0.15);
+        }
+
+        .lua-docs-search-wrap svg {
+            position: absolute;
+            left: 0.75rem;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 14px;
+            height: 14px;
+            color: var(--text-muted);
+            pointer-events: none;
+        }
+
+        .lua-quick-chips {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.4rem;
+            margin-bottom: 1.2rem;
+            align-items: center;
+        }
+
+        .lua-chip-label {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            margin-right: 0.2rem;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .lua-chip {
+            background: rgba(0, 229, 255, 0.08);
+            border: 1px solid rgba(0, 229, 255, 0.22);
+            color: var(--neon-blue);
+            font-family: var(--font-mono);
+            font-size: 0.75rem;
+            padding: 0.2rem 0.55rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            user-select: none;
+        }
+
+        .lua-chip:hover {
+            background: rgba(0, 229, 255, 0.22);
+            border-color: var(--neon-blue);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(0, 229, 255, 0.2);
+        }
+
+        .lua-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+            gap: 1.25rem;
+        }
+
+        .lua-group {
+            background: rgba(0, 0, 0, 0.25);
+            border: 1px solid var(--border-color);
+            border-radius: 10px;
+            padding: 1rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.75rem;
+        }
+
+        .lua-group-header {
+            font-size: 0.92rem;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding-bottom: 0.5rem;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        }
+
+        .lua-api-item {
+            background: rgba(255, 255, 255, 0.02);
+            border: 1px solid rgba(255, 255, 255, 0.04);
+            border-radius: 6px;
+            padding: 0.65rem 0.75rem;
+            transition: all 0.2s ease;
+        }
+
+        .lua-api-item:hover {
+            background: rgba(0, 229, 255, 0.03);
+            border-color: rgba(0, 229, 255, 0.2);
+        }
+
+        .lua-api-item.hidden {
+            display: none !important;
+        }
+
+        .lua-api-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            gap: 0.5rem;
+        }
+
+        .lua-api-sig {
+            font-family: var(--font-mono);
+            font-size: 0.82rem;
+            font-weight: bold;
+            color: var(--neon-green);
+            line-height: 1.3;
+        }
+
+        .lua-api-sig .param {
+            color: var(--neon-blue);
+            font-weight: normal;
+        }
+
+        .lua-api-sig .ret {
+            color: #d880ff;
+            font-weight: normal;
+        }
+
+        .lua-api-actions {
+            display: flex;
+            gap: 0.35rem;
+            flex-shrink: 0;
+        }
+
+        .lua-mini-btn {
+            background: rgba(0, 229, 255, 0.08);
+            border: 1px solid rgba(0, 229, 255, 0.2);
+            color: var(--neon-blue);
+            font-size: 0.7rem;
+            font-weight: 600;
+            padding: 0.15rem 0.45rem;
+            border-radius: 4px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .lua-mini-btn:hover {
+            background: var(--neon-blue);
+            color: #050608;
+        }
+
+        .lua-api-desc {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+            margin-top: 0.35rem;
+            line-height: 1.4;
+        }
+
+        .lua-api-example {
+            background: #050608;
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 4px;
+            padding: 0.4rem 0.6rem;
+            font-family: var(--font-mono);
+            font-size: 0.76rem;
+            color: #ce9178;
+            margin-top: 0.4rem;
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+
+        .lua-toast {
+            position: fixed;
+            bottom: 2rem;
+            right: 2rem;
+            background: #12141a;
+            border: 1px solid var(--neon-green);
+            color: var(--neon-green);
+            padding: 0.6rem 1.2rem;
+            border-radius: 8px;
+            font-size: 0.85rem;
+            font-weight: 600;
+            box-shadow: 0 4px 20px rgba(57, 255, 20, 0.3);
+            z-index: 9999;
+            opacity: 0;
+            transform: translateY(10px);
+            transition: all 0.25s ease;
+            pointer-events: none;
+        }
+
+        .lua-toast.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
     </style>
 </head>
 
@@ -1200,6 +1448,358 @@
                                 onkeydown="if(event.key==='Enter') sendLuaEval()">
                             <button class="btn btn-primary btn-sm" onclick="sendLuaEval()"
                                 style="min-width:90px;">Wykonaj</button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- KARTA: ŚCIĄGAWKA & DOKUMENTACJA API LUA -->
+                <div class="lua-docs-card">
+                    <div class="lua-docs-header">
+                        <div class="lua-docs-title">
+                            <svg width="20" height="20" fill="none" stroke="var(--neon-blue)" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path>
+                            </svg>
+                            <span>Dokumentacja & Ściągawka Funkcji Lua 5.4</span>
+                        </div>
+                        <div class="lua-docs-search-wrap">
+                            <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path>
+                            </svg>
+                            <input type="text" id="lua-docs-filter" placeholder="Szukaj funkcji (np. subscribe, canSend, keyfob, hotspot)..." oninput="filterLuaDocs(this.value)">
+                        </div>
+                    </div>
+
+                    <!-- Szybkie wstawianie szablonów (Chips) -->
+                    <div class="lua-quick-chips">
+                        <span class="lua-chip-label">Szybkie Wstawianie:</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('subscribe(0, 0x1A0)')">+ subscribe(bus, id)</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('canSend(0, 0x1A0, 8, 0x01, 0x02, 0, 0, 0, 0, 0, 0)')">+ canSend(...)</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('keyfobSend(&quot;ack&quot;, &quot;open_door&quot;, millis())')">+ keyfobSend(...)</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('setHotspot(false) -- wyłącz AP')">+ setHotspot(...)</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0)')">+ startSpam(...)</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('setLed(0, 255, 0) -- RGB LED')">+ setLed(...)</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('local now = millis()')">+ millis()</span>
+                        <span class="lua-chip" onclick="insertLuaSnippet('keyFobStatus(1, true)\ndelay(250)\nkeyFobStatus(1, false)')">+ keyFobStatus(...)</span>
+                    </div>
+
+                    <!-- Siatka Kategorii -->
+                    <div class="lua-grid" id="lua-docs-grid">
+                        <!-- Sekcja 1: Filtrowanie i Odbiór CAN -->
+                        <div class="lua-group" data-cat="can_rx">
+                            <div class="lua-group-header">
+                                <span style="color:var(--neon-blue);">🚗 Filtrowanie & Odbiór CAN</span>
+                                <span class="badge" style="color:var(--neon-blue);">Hardware C Filter</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="subscribe subscribeFrame filtr ramki can bus id">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">subscribe(<span class="param">bus</span>, <span class="param">id</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('subscribe(0, 0x1A0)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('subscribe(0, 0x1A0)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Rejestruje subskrypcję ID. Włącza ultra-szybki filtr C (odrzucenie niesubskrybowanych ramek w 10ns przed Lua). <code>bus</code>: 0 = Comfort, 1 = Motor (lub pomiń dla wszystkich).</div>
+                                <div class="lua-api-example">subscribe(0, 0x1A0) -- tylko ID 0x1A0 z szyny Comfort</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="unsubscribe unsubscribeFrame usun filtr">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">unsubscribe(<span class="param">bus</span>, <span class="param">id</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('unsubscribe(0, 0x1A0)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('unsubscribe(0, 0x1A0)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Usuwa subskrypcję dla wybranego ID i szyny CAN.</div>
+                                <div class="lua-api-example">unsubscribe(0, 0x1A0)</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="clearSubscriptions subscribeAll unsubscribeAll wylacz filtr">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">clearSubscriptions()</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('clearSubscriptions()')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('clearSubscriptions()')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Czyści wszystkie filtry subskrypcji — wyłącza filtr C i ponownie przekazuje wszystkie ramki do Lua.</div>
+                                <div class="lua-api-example">clearSubscriptions()</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="getSubscriptions lista filtrow">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">getSubscriptions() <span class="ret">-> table</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('local list = getSubscriptions()\nfor _, f in ipairs(list) do\n    print(&quot;Sub:&quot;, f.bus, string.format(&quot;0x%X&quot;, f.id))\nend')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('local list = getSubscriptions()')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Zwraca tablicę aktywnych filtrów <code>{ {bus=0, id=0x1A0}, ... }</code>.</div>
+                                <div class="lua-api-example">for _, f in ipairs(getSubscriptions()) do print(f.bus, f.id) end</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="onFrame callback odbior ramki can">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">onFrame(<span class="param">bus, id, dlc, d0..d7</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)\n    if bus == 0 and id == 0x1A0 then\n        print(&quot;Odebrano 0x1A0:&quot;, d0, d1)\n    end\nend')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7)\n    \nend')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Główny callback Lua wywoływany automatycznie po odebraniu każdej ramki CAN.</div>
+                                <div class="lua-api-example">function onFrame(bus, id, dlc, d0, d1, d2, d3, d4, d5, d6, d7) ... end</div>
+                            </div>
+                        </div>
+
+                        <!-- Sekcja 2: Wysyłanie CAN & Spam C -->
+                        <div class="lua-group" data-cat="can_tx">
+                            <div class="lua-group-header">
+                                <span style="color:var(--neon-green);">📡 Wysyłanie CAN & Cykliczny Spam</span>
+                                <span class="badge" style="color:var(--neon-green);">SPI to C6</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="canSend wyslij nadaj ramke">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">canSend(<span class="param">bus, id, dlc, d0..d7</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('canSend(0, 0x2C1, 3, 100, 40, 0)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('canSend(0, 0x2C1, 3, 100, 40, 0)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Natychmiastowo nadaje ramkę CAN przez szybki mostek SPI do ESP32-C6. <code>bus</code>: 0=Comfort, 1=Motor.</div>
+                                <div class="lua-api-example">canSend(0, 0x200, 2, 0xFF, 0x01)</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="startSpam cykliczne wysylanie generator spam freertos">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">startSpam(<span class="param">timerId, bus, id, dlc, periodMs, d0..d7</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Uruchamia natywne sprzętowe cykliczne nadawanie w tasku FreeRTOS (C) z okresem <code>periodMs</code> (max 16 timerów). Zero obciążenia Lua!</div>
+                                <div class="lua-api-example">startSpam(1, 0, 0x2C1, 3, 100, 40, 0, 0) -- co 100ms</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="stopSpam zatrzymaj spam">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">stopSpam(<span class="param">timerId</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('stopSpam(1)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('stopSpam(1)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Zatrzymuje cykliczne nadawanie dla wskazanego <code>timerId</code>.</div>
+                                <div class="lua-api-example">stopSpam(1)</div>
+                            </div>
+                        </div>
+
+                        <!-- Sekcja 3: Pilot KeyFob & ESP-NOW -->
+                        <div class="lua-group" data-cat="keyfob">
+                            <div class="lua-group-header">
+                                <span style="color:var(--neon-purple);">🔑 Pilot KeyFob (ESP-NOW)</span>
+                                <span class="badge" style="color:var(--neon-purple);">Crypto & Auth</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="onKeyfobEvent onKeyFobEvent odbierz pilot kluczyk">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">onKeyfobEvent(<span class="param">event, ...args</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('function onKeyfobEvent(event, arg1, arg2)\n    if event == &quot;button&quot; and arg1 == 1 then\n        print(&quot;Kluczyk: Przycisk 1 wcisniety!&quot;)\n    end\nend')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('function onKeyfobEvent(event, arg1, arg2)\n    \nend')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Callback wywoływany przy nadejściu autoryzowanego zdarzenia z pilota (np. <code>event="button", arg1=1</code>, <code>"trunk"</code>, <code>"lock"</code>).</div>
+                                <div class="lua-api-example">function onKeyfobEvent(event, arg1) ... end</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="keyfobSend wyslij do pilota kluczyk">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">keyfobSend(<span class="param">eventName, ...args</span>) <span class="ret">-> bool</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('keyfobSend(&quot;ack&quot;, &quot;unlock_ok&quot;, millis())')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('keyfobSend(&quot;ack&quot;, &quot;unlock_ok&quot;, millis())')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Wysyła bezpieczny pakiet zdarzenia do pilota (z tokenem auth <code>0xD9A45F12</code> i licznikiem <code>seq</code>).</div>
+                                <div class="lua-api-example">keyfobSend("ack", "status_ok", 123)</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="isKeyfobOnline stan polaczenia pilot rssi">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">isKeyfobOnline() <span class="ret">-> bool, msAgo, rssi</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('local online, msAgo, rssi = isKeyfobOnline()\nprint(&quot;Pilot:&quot;, online and &quot;ONLINE&quot; or &quot;OFFLINE&quot;, &quot;RSSI:&quot;, rssi, &quot;dBm, seen:&quot;, msAgo, &quot;ms temu&quot;)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('local online, msAgo, rssi = isKeyfobOnline()')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Zwraca status połączenia z pilotem, czas od ostatniego pakietu (ms) oraz siłę sygnału RSSI (dBm).</div>
+                                <div class="lua-api-example">local online, msAgo, rssi = isKeyfobOnline()</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="keyfobPing ping pilot">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">keyfobPing() <span class="ret">-> bool</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('keyfobPing()')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('keyfobPing()')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Wysyła natychmiastową ramkę Ping do pilota, aby zweryfikować zasięg.</div>
+                                <div class="lua-api-example">keyfobPing()</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="keyFobStatus setKeyFob open drain gpio pilot">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">keyFobStatus(<span class="param">btnId, state</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('keyFobStatus(1, true)\ndelay(250)\nkeyFobStatus(1, false)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('keyFobStatus(1, true)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Steruje wyjściami Open-Drain (1=GPIO9, 2=GPIO8, 3=GPIO7). <code>true</code> = zwarcie do GND (aktywacja przycisku), <code>false</code> = High-Z (zwolnienie).</div>
+                                <div class="lua-api-example">keyFobStatus(1, true); delay(200); keyFobStatus(1, false)</div>
+                            </div>
+                        </div>
+
+                        <!-- Sekcja 4: Wi-Fi Hotspot & Bezpieczeństwo -->
+                        <div class="lua-group" data-cat="wifi">
+                            <div class="lua-group-header">
+                                <span style="color:var(--neon-amber);">🌐 Wi-Fi Hotspot & Failsafe</span>
+                                <span class="badge" style="color:var(--neon-amber);">30s Safe Boot</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="setHotspot setWifiAp wylacz wlacz hotspot wifi ap">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">setHotspot(<span class="param">enabled</span>) <span class="ret">-> bool</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('setHotspot(false) -- wyłącz AP')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('setHotspot(false)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Włącza (<code>true</code>) lub wyłącza (<code>false</code>) punkt dostępowy Wi-Fi (AP). <b>Failsafe:</b> Przez pierwsze 30s od bootu wyłączenie AP jest ignorowane, chroniąc przed zablokowaniem.</div>
+                                <div class="lua-api-example">setHotspot(false) -- wylacz AP w czasie jazdy</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="isHotspotEnabled isWifiAp isHotspot stan wifi">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">isHotspotEnabled() <span class="ret">-> bool</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('if isHotspotEnabled() then\n    print(&quot;Hotspot jest WLACZONY&quot;)\nend')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('isHotspotEnabled()')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Zwraca <code>true</code> jeśli Hotspot Wi-Fi AP bramki jest aktywny.</div>
+                                <div class="lua-api-example">local ap_on = isHotspotEnabled()</div>
+                            </div>
+                        </div>
+
+                        <!-- Sekcja 5: System, Diody, Czas & Logi -->
+                        <div class="lua-group" data-cat="system">
+                            <div class="lua-group-header">
+                                <span style="color:var(--neon-pink);">⚙️ Narzędzia Systemowe & LED</span>
+                                <span class="badge" style="color:var(--neon-pink);">WS2812 & Uptime</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="setLed setLED ledColor dioda rgb ws2812">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">setLed(<span class="param">r, g, b</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('setLed(0, 255, 0) -- Zielony')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('setLed(0, 255, 0)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Ustawia kolor wbudowanej diody RGB WS2812 (GPIO 21). Składowe R, G, B od 0 do 255 (np. 0,0,0 = wyłączona).</div>
+                                <div class="lua-api-example">setLed(255, 0, 0) -- Czerwony</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="millis czas uptime ms zegar">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">millis() <span class="ret">-> number</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('local now = millis()')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('millis()')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Zwraca aktualny czas działania (uptime) urządzenia w milisekundach.</div>
+                                <div class="lua-api-example">local now = millis()</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="delay czekaj opoznienie sleep">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">delay(<span class="param">ms</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('delay(250)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('delay(250)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Wstrzymuje wykonanie na określoną liczbę milisekund (bezpieczny limit: max 2000ms).</div>
+                                <div class="lua-api-example">delay(100)</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="print log konsola terminal">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">print(<span class="param">...</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('print(&quot;Log:&quot;, millis(), d0, d1)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('print(&quot;Witaj&quot;)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Wypisuje wartości do terminala konsoli Live WebUI oraz przez port UART do monitora IDF.</div>
+                                <div class="lua-api-example">print("Uptime:", millis(), "Status OK")</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="setDebug debug logowanie">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">setDebug(<span class="param">enabled</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('setDebug(true)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('setDebug(true)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Włącza lub wyłącza szczegółowe logi diagnostyczne silnika Lua w UART.</div>
+                                <div class="lua-api-example">setDebug(false)</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="onTick petla cykliczna 10ms">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">onTick(<span class="param">current_ms</span>)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('local last_hb = 0\nfunction onTick(ms)\n    if ms - last_hb >= 1000 then\n        last_hb = ms\n        -- akcja co 1 sekunde\n    end\nend')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('function onTick(ms)\n    \nend')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Opcjonalny callback wywoływany w tle cyklicznie co 10ms w pętli głównej FreeRTOS.</div>
+                                <div class="lua-api-example">function onTick(ms) ... end</div>
+                            </div>
+                        </div>
+
+                        <!-- Sekcja 6: Operacje Bitowe -->
+                        <div class="lua-group" data-cat="bit">
+                            <div class="lua-group-header">
+                                <span style="color:#dcdcaa;">🔢 Operacje Bitowe (bit / bit32)</span>
+                                <span class="badge" style="color:#dcdcaa;">Maski & Przesunięcia</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="bit band bor bxor bnot lshift rshift operacje bitowe maska">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">bit.band(<span class="param">a, b</span>), bit.bor(...)</div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('local lowNibble = bit.band(d0, 0x0F)\nlocal highNibble = bit.rshift(d0, 4)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('bit.band(d0, 0x0F)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Szybkie operacje bitowe na bajtach ramek CAN:<br>
+                                • <code>bit.band(a, b)</code> - AND (iloczyn)<br>
+                                • <code>bit.bor(a, b)</code> - OR (suma)<br>
+                                • <code>bit.bxor(a, b)</code> - XOR (różnica)<br>
+                                • <code>bit.bnot(a)</code> - NOT (negacja)<br>
+                                • <code>bit.lshift(a, n)</code> - Przesunięcie w lewo (&lt;&lt;)<br>
+                                • <code>bit.rshift(a, n)</code> - Przesunięcie w prawo (&gt;&gt;)</div>
+                                <div class="lua-api-example">local mask = bit.band(d0, 0x0F)</div>
+                            </div>
                         </div>
                     </div>
                 </div>
@@ -1910,7 +2510,7 @@
             if (!code) return '';
 
             // Regex tokenizer operating directly on raw Lua code
-            const tokenRegex = /(--\[\[[\s\S]*?\]\]|--[^\n]*)|(\[\[[\s\S]*?\]\]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b0x[0-9a-fA-F]+(?:\.[0-9a-fA-F]+)?(?:[pP][+-]?\d+)?\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(\b(?:true|false|nil)\b)|(\b(?:and|break|do|else|elseif|end|for|function|goto|if|in|local|not|or|repeat|return|then|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|stopAllSpam|millis|delay|setDebug|setLed|setLED|ledColor|keyFobStatus|setKeyFob|reboot)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io)\.([a-zA-Z0-9_]+)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io|print|tostring|tonumber|type|assert|error|select|pcall|xpcall|pairs|ipairs|next|rawget|rawset|rawlen|rawequal|setmetatable|getmetatable|collectgarbage|require|warn)\b)|(==|~=|<=|>=|>>|<<|\/\/|\.\.\.|\.\.|[+\-*\/%=#<>~|^&:])|([a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/g;
+            const tokenRegex = /(--\[\[[\s\S]*?\]\]|--[^\n]*)|(\[\[[\s\S]*?\]\]|"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*')|(\b0x[0-9a-fA-F]+(?:\.[0-9a-fA-F]+)?(?:[pP][+-]?\d+)?\b|\b\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|(\b(?:true|false|nil)\b)|(\b(?:and|break|do|else|elseif|end|for|function|goto|if|in|local|not|or|repeat|return|then|until|while)\b)|(\b(?:onFrame|onTick|canSend|startSpam|stopSpam|stopAllSpam|millis|delay|setDebug|setLed|setLED|ledColor|keyFobStatus|setKeyFob|keyfobSend|isKeyfobOnline|keyfobPing|onKeyFobEvent|onKeyfobEvent|reboot|subscribe|subscribeFrame|unsubscribe|unsubscribeFrame|clearSubscriptions|unsubscribeAll|subscribeAll|getSubscriptions|setHotspot|setWifiAp|isHotspotEnabled|isHotspot|isWifiAp)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io)\.([a-zA-Z0-9_]+)\b)|(\b(?:math|bit|bit32|string|table|coroutine|utf8|os|io|print|tostring|tonumber|type|assert|error|select|pcall|xpcall|pairs|ipairs|next|rawget|rawset|rawlen|rawequal|setmetatable|getmetatable|collectgarbage|require|warn)\b)|(==|~=|<=|>=|>>|<<|\/\/|\.\.\.|\.\.|[+\-*\/%=#<>~|^&:])|([a-zA-Z_][a-zA-Z0-9_]*(?=\s*\())/g;
 
             let lastIndex = 0;
             let result = '';
@@ -2072,6 +2672,89 @@
                         this.setRangeText(insertText, start, this.selectionEnd, 'end');
                         if (typeof onUpdate === 'function') onUpdate();
                     }
+                }
+            });
+        }
+
+        // Lua Documentation Helper Functions
+        function insertLuaSnippet(snippet) {
+            const editor = document.getElementById('lua-code-editor');
+            if (!editor) return;
+
+            const start = editor.selectionStart;
+            const end = editor.selectionEnd;
+            const val = editor.value;
+
+            const prefix = (start > 0 && val[start - 1] !== '\n' && !snippet.startsWith('\n')) ? '\n' : '';
+            const toInsert = prefix + snippet + '\n';
+
+            editor.setRangeText(toInsert, start, end, 'end');
+            updateLuaHighlight();
+            editor.focus();
+            showLuaToast('Wstawiono kod do edytora Lua!');
+        }
+
+        function copySnippetToClipboard(text) {
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text).then(() => {
+                    showLuaToast('Skopiowano do schowka!');
+                }).catch(() => {
+                    fallbackCopy(text);
+                });
+            } else {
+                fallbackCopy(text);
+            }
+        }
+
+        function fallbackCopy(text) {
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            document.execCommand('copy');
+            document.body.removeChild(ta);
+            showLuaToast('Skopiowano do schowka!');
+        }
+
+        let luaToastTimeout = null;
+        function showLuaToast(msg) {
+            let toast = document.getElementById('lua-toast-elem');
+            if (!toast) {
+                toast = document.createElement('div');
+                toast.id = 'lua-toast-elem';
+                toast.className = 'lua-toast';
+                document.body.appendChild(toast);
+            }
+            toast.textContent = msg;
+            toast.classList.add('show');
+            if (luaToastTimeout) clearTimeout(luaToastTimeout);
+            luaToastTimeout = setTimeout(() => {
+                toast.classList.remove('show');
+            }, 2000);
+        }
+
+        function filterLuaDocs(query) {
+            const q = (query || '').toLowerCase().trim();
+            const items = document.querySelectorAll('.lua-api-item');
+            const groups = document.querySelectorAll('.lua-group');
+
+            items.forEach(item => {
+                const text = (item.textContent + ' ' + (item.getAttribute('data-keywords') || '')).toLowerCase();
+                if (!q || text.includes(q)) {
+                    item.classList.remove('hidden');
+                } else {
+                    item.classList.add('hidden');
+                }
+            });
+
+            groups.forEach(group => {
+                const visibleChildren = group.querySelectorAll('.lua-api-item:not(.hidden)');
+                if (visibleChildren.length === 0) {
+                    group.style.display = 'none';
+                } else {
+                    group.style.display = 'flex';
                 }
             });
         }
