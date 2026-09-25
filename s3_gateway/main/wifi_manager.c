@@ -41,6 +41,13 @@ void wifi_init_ap(void) {
 esp_err_t wifi_set_ap_enabled(bool enabled) {
     if (s_ap_enabled == enabled) return ESP_OK;
 
+    // Failsafe: Do NOT allow disabling Hotspot during first 30 seconds of boot
+    uint64_t uptime_ms = esp_timer_get_time() / 1000ULL;
+    if (!enabled && uptime_ms < 30000) {
+        ESP_LOGW(TAG, "[FAILSAFE] Hotspot disable blocked during 30s Safe Boot Window (uptime: %lu ms)", (unsigned long)uptime_ms);
+        return ESP_ERR_INVALID_STATE;
+    }
+
     wifi_mode_t new_mode = enabled ? WIFI_MODE_APSTA : WIFI_MODE_STA;
     esp_err_t err = esp_wifi_set_mode(new_mode);
     if (err == ESP_OK) {

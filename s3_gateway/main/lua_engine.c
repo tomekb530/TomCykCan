@@ -588,10 +588,131 @@ static int lua_is_hotspot_enabled(lua_State *ls) {
   return 1;
 }
 
+#define MAX_CAN_SUBSCRIPTIONS 64
+
+typedef struct {
+  uint8_t bus;     // 0 = Comfort (CAN 1), 1 = Motor (CAN 2), 255 = Any bus
+  uint32_t id;     // CAN ID to match
+  bool active;
+} can_subscription_t;
+
+static can_subscription_t s_subscriptions[MAX_CAN_SUBSCRIPTIONS];
+static bool s_subscription_filter_active = false;
+
+// Lua: subscribe(bus, id) or subscribe(id) or subscribeFrame(bus, id)
+static int lua_subscribe_frame(lua_State *ls) {
+  int nargs = lua_gettop(ls);
+  uint8_t bus = 255;
+  uint32_t id = 0;
+
+  if (nargs == 1) {
+    id = (uint32_t)luaL_checkinteger(ls, 1);
+  } else if (nargs >= 2) {
+    bus = (uint8_t)luaL_checkinteger(ls, 1);
+    id = (uint32_t)luaL_checkinteger(ls, 2);
+  } else {
+    lua_pushboolean(ls, 0);
+    lua_pushstring(ls, "Uzycie: subscribe(bus, id) lub subscribe(id)");
+    return 2;
+  }
+
+  // Check if already subscribed
+  for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+    if (s_subscriptions[i].active && s_subscriptions[i].id == id && s_subscriptions[i].bus == bus) {
+      s_subscription_filter_active = true;
+      lua_pushboolean(ls, 1);
+      return 1;
+    }
+  }
+
+  // Find free slot
+  for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+    if (!s_subscriptions[i].active) {
+      s_subscriptions[i].bus = bus;
+      s_subscriptions[i].id = id;
+      s_subscriptions[i].active = true;
+      s_subscription_filter_active = true;
+      if (bus == 255) {
+        ESP_LOGI(TAG, "[CAN Filter] Subskrypcja ID: 0x%" PRIx32 " na WSZYSTKICH szynach", id);
+      } else {
+        ESP_LOGI(TAG, "[CAN Filter] Subskrypcja ID: 0x%" PRIx32 " na szynie %d (%s)",
+                 id, (int)bus, (bus == 1) ? "CAN Motor" : "CAN Comfort");
+      }
+      lua_pushboolean(ls, 1);
+      return 1;
+    }
+  }
+
+  lua_pushboolean(ls, 0);
+  lua_pushstring(ls, "Osiagnieto limit subskrypcji ramek CAN (max 64)");
+  return 2;
+}
+
+// Lua: unsubscribe(bus, id) or unsubscribe(id) or unsubscribeFrame(bus, id)
+static int lua_unsubscribe_frame(lua_State *ls) {
+  int nargs = lua_gettop(ls);
+  uint8_t bus = 255;
+  uint32_t id = 0;
+
+  if (nargs == 1) {
+    id = (uint32_t)luaL_checkinteger(ls, 1);
+  } else if (nargs >= 2) {
+    bus = (uint8_t)luaL_checkinteger(ls, 1);
+    id = (uint32_t)luaL_checkinteger(ls, 2);
+  } else {
+    lua_pushboolean(ls, 0);
+    return 1;
+  }
+
+  bool found = false;
+  for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+    if (s_subscriptions[i].active && s_subscriptions[i].id == id) {
+      if (bus == 255 || s_subscriptions[i].bus == bus) {
+        s_subscriptions[i].active = false;
+        found = true;
+      }
+    }
+  }
+  lua_pushboolean(ls, found);
+  return 1;
+}
+
+// Lua: clearSubscriptions() or unsubscribeAll() or subscribeAll()
+static int lua_clear_subscriptions(lua_State *ls) {
+  for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+    s_subscriptions[i].active = false;
+  }
+  s_subscription_filter_active = false;
+  ESP_LOGI(TAG, "[CAN Filter] Wylaczono filtr subskrypcji (przekazywanie wszystkich ramek do Lua)");
+  lua_pushboolean(ls, 1);
+  return 1;
+}
+
+// Lua: getSubscriptions() -> table of {{bus=0, id=0x123}, ...}
+static int lua_get_subscriptions(lua_State *ls) {
+  lua_newtable(ls);
+  int idx = 1;
+  for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+    if (s_subscriptions[i].active) {
+      lua_createtable(ls, 0, 2);
+      lua_pushinteger(ls, (lua_Integer)s_subscriptions[i].bus);
+      lua_setfield(ls, -2, "bus");
+      lua_pushinteger(ls, (lua_Integer)s_subscriptions[i].id);
+      lua_setfield(ls, -2, "id");
+      lua_rawseti(ls, -2, idx++);
+    }
+  }
+  return 1;
+}
+
 static void setup_lua_vm(void) {
   for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
     spam_slots[i].active = false;
   }
+  for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+    s_subscriptions[i].active = false;
+  }
+  s_subscription_filter_active = false;
   if (L) {
     lua_close(L);
     L = NULL;
@@ -634,6 +755,14 @@ static void setup_lua_vm(void) {
     lua_register(L, "isHotspotEnabled", lua_is_hotspot_enabled);
     lua_register(L, "isHotspot", lua_is_hotspot_enabled);
     lua_register(L, "isWifiAp", lua_is_hotspot_enabled);
+    lua_register(L, "subscribe", lua_subscribe_frame);
+    lua_register(L, "subscribeFrame", lua_subscribe_frame);
+    lua_register(L, "unsubscribe", lua_unsubscribe_frame);
+    lua_register(L, "unsubscribeFrame", lua_unsubscribe_frame);
+    lua_register(L, "clearSubscriptions", lua_clear_subscriptions);
+    lua_register(L, "unsubscribeAll", lua_clear_subscriptions);
+    lua_register(L, "subscribeAll", lua_clear_subscriptions);
+    lua_register(L, "getSubscriptions", lua_get_subscriptions);
   }
 }
 
@@ -782,6 +911,22 @@ void process_can_frame_in_lua(uint8_t bus, uint32_t id, uint8_t dlc, bool extd,
                               bool rtr, const uint8_t *data) {
   if (!lua_engine_enabled || !L || !lua_vm_mutex)
     return;
+
+  // Ultra-Fast C Native Filter: if subscription filter active, skip non-subscribed IDs instantly!
+  if (s_subscription_filter_active) {
+    bool matched = false;
+    for (int i = 0; i < MAX_CAN_SUBSCRIPTIONS; i++) {
+      if (s_subscriptions[i].active && s_subscriptions[i].id == id) {
+        if (s_subscriptions[i].bus == 255 || s_subscriptions[i].bus == bus) {
+          matched = true;
+          break;
+        }
+      }
+    }
+    if (!matched) {
+      return; // Skip non-subscribed high-speed traffic without touching Lua VM or taking Mutex!
+    }
+  }
 
   if (xSemaphoreTake(lua_vm_mutex, pdMS_TO_TICKS(5)) != pdTRUE)
     return;

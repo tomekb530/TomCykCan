@@ -77,6 +77,20 @@ void app_main(void) {
   init_keyfob_comm(on_keyfob_event_rx);
   init_spiffs();
 
+  // Hardware Failsafe: Check if BOOT button (GPIO 0) is held during power-on
+  gpio_config_t boot_btn_conf = {
+      .pin_bit_mask = (1ULL << GPIO_NUM_0),
+      .mode = GPIO_MODE_INPUT,
+      .pull_up_en = GPIO_PULLUP_ENABLE,
+      .pull_down_en = GPIO_PULLDOWN_DISABLE,
+      .intr_type = GPIO_INTR_DISABLE,
+  };
+  gpio_config(&boot_btn_conf);
+  if (gpio_get_level(GPIO_NUM_0) == 0) {
+      ESP_LOGW(TAG, "[FAILSAFE TRIGGERED] BOOT button (GPIO 0) held during startup! Deleting /spiffs/script.lua...");
+      unlink("/spiffs/script.lua");
+  }
+
   // 2. Initialize Lua 5.4 Engine (Core 1)
   init_lua_engine();
 
