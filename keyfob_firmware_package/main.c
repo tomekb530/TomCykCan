@@ -7,6 +7,7 @@
 #include "esp_log.h"
 #include "esp_sleep.h"
 #include "esp_timer.h"
+#include "esp_idf_version.h"
 #include "nvs_flash.h"
 #include "keyfob_comm.h"
 
@@ -45,8 +46,14 @@ static void keyfob_worker_task(void *pvParameters) {
     s_last_activity_us = esp_timer_get_time();
 
     // Jeśli wybudziliśmy się z Deep Sleep wstrząsem, wyślij natychmiast secure presence probe
+#if ESP_IDF_VERSION >= ESP_IDF_VERSION_VAL(6, 0, 0)
+    uint32_t wakeup_causes = esp_sleep_get_wakeup_causes();
+    bool was_gpio_wakeup = (wakeup_causes & (BIT(ESP_SLEEP_WAKEUP_EXT0) | BIT(ESP_SLEEP_WAKEUP_EXT1) | BIT(ESP_SLEEP_WAKEUP_GPIO))) != 0;
+#else
     esp_sleep_wakeup_cause_t wakeup_reason = esp_sleep_get_wakeup_cause();
-    if (wakeup_reason == ESP_SLEEP_WAKEUP_GPIO || wakeup_reason == ESP_SLEEP_WAKEUP_EXT0 || wakeup_reason == ESP_SLEEP_WAKEUP_EXT1) {
+    bool was_gpio_wakeup = (wakeup_reason == ESP_SLEEP_WAKEUP_GPIO || wakeup_reason == ESP_SLEEP_WAKEUP_EXT0 || wakeup_reason == ESP_SLEEP_WAKEUP_EXT1);
+#endif
+    if (was_gpio_wakeup) {
         ESP_LOGI(TAG, "[WAKEUP] Wybudzono z Deep Sleep (wstrząs/przycisk)! Wysyłam PKE Probe...");
         keyfob_comm_send_secure_action("presence", "[]", 500);
         s_last_activity_us = esp_timer_get_time();
@@ -92,7 +99,13 @@ static void keyfob_worker_task(void *pvParameters) {
                                        (1ULL << GPIO_BTN_LOCK) |
                                        (1ULL << GPIO_BTN_TRUNK);
 
-            esp_deep_sleep_enable_gpio_wakeup(wakeup_pin_mask, ESP_GPIO_WAKEUP_GPIO_LOW);
+#if defined(ESP_EXT1_WAKEUP_ANY_LOW)
+            esp_sleep_enable_ext1_wakeup(wakeup_pin_mask, ESP_EXT1_WAKEUP_ANY_LOW);
+#elif defined(ESP_EXT1_WAKEUP_ALL_LOW)
+            esp_sleep_enable_ext1_wakeup(wakeup_pin_mask, ESP_EXT1_WAKEUP_ALL_LOW);
+#else
+            esp_sleep_enable_ext1_wakeup(wakeup_pin_mask, 0);
+#endif
             esp_deep_sleep_start();
         }
     }

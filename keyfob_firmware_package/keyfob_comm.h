@@ -67,6 +67,11 @@ esp_err_t keyfob_comm_send_secure_action(const char *event_name, const char *pay
 esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_json);
 
 /**
+ * @brief Send a secure Presence beacon (PKE) using Challenge-Response
+ */
+esp_err_t keyfob_comm_send_presence(void);
+
+/**
  * @brief Send a ping packet to verify Gateway connectivity
  */
 esp_err_t keyfob_comm_send_ping(void);
