@@ -1,4 +1,5 @@
 #include "common_defs.h"
+#include "esp_timer.h"
 #include "wifi_manager.h"
 
 static const char *TAG = "S3_WIFI";
