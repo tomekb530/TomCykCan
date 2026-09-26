@@ -27,12 +27,7 @@ static SemaphoreHandle_t s_comm_mutex = NULL;
 static uint32_t s_last_rx_seq = 0;
 static bool s_has_initial_seq = false;
 
-// Challenge-Response Session Nonce State
-static uint64_t s_active_nonce = 0;
-static uint64_t s_nonce_issue_time_us = 0;
-static uint8_t s_nonce_mac[ESP_NOW_ETH_ALEN] = {0};
-
-// Self-contained AES-128-ECB Single-Block Cipher (FIPS 197 Standard)
+// Self-contained Standard AES-128 Cipher (Zero external dependencies)
 static const uint8_t s_sbox[256] = {
     0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
     0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
@@ -53,11 +48,11 @@ static const uint8_t s_sbox[256] = {
 };
 
 static const uint8_t s_rcon[11] = {
-    0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1b, 0x36
+    0x00, 0x01, 0x02, 0x04, 0x08, 0x10, 0x20, 0x40, 0x80, 0x1B, 0x36
 };
 
 static inline uint8_t aes_xtime(uint8_t x) {
-    return (uint8_t)((x << 1) ^ (((x >> 7) & 1) * 0x1b));
+    return (uint8_t)((x << 1) ^ (((x >> 7) & 1) * 0x1B));
 }
 
 static void aes128_key_expansion(const uint8_t *key, uint8_t *w) {
@@ -66,11 +61,11 @@ static void aes128_key_expansion(const uint8_t *key, uint8_t *w) {
         uint8_t temp[4];
         memcpy(temp, &w[(i - 1) * 4], 4);
         if (i % 4 == 0) {
-            uint8_t k = temp[0];
+            uint8_t k0 = temp[0];
             temp[0] = s_sbox[temp[1]] ^ s_rcon[i / 4];
             temp[1] = s_sbox[temp[2]];
             temp[2] = s_sbox[temp[3]];
-            temp[3] = s_sbox[k];
+            temp[3] = s_sbox[k0];
         }
         for (int j = 0; j < 4; j++) {
             w[i * 4 + j] = w[(i - 4) * 4 + j] ^ temp[j];
@@ -85,20 +80,25 @@ static void aes128_encrypt_block(const uint8_t *in, const uint8_t *round_keys, u
     for (int round = 1; round <= 10; round++) {
         for (int i = 0; i < 16; i++) state[i] = s_sbox[state[i]];
 
-        uint8_t t0 = state[1]; state[1] = state[5]; state[5] = state[9]; state[9] = state[13]; state[13] = t0;
-        uint8_t t1 = state[2]; state[2] = state[10]; state[10] = t1;
-        uint8_t t2 = state[6]; state[6] = state[14]; state[14] = t2;
-        uint8_t t3 = state[15]; state[15] = state[11]; state[11] = state[7]; state[7] = state[3]; state[3] = t3;
+        uint8_t temp;
+        temp = state[1]; state[1] = state[5]; state[5] = state[9]; state[9] = state[13]; state[13] = temp;
+        temp = state[2]; state[2] = state[10]; state[10] = temp;
+        temp = state[6]; state[6] = state[14]; state[14] = temp;
+        temp = state[15]; state[15] = state[11]; state[11] = state[7]; state[7] = state[3]; state[3] = temp;
 
         if (round < 10) {
             for (int c = 0; c < 4; c++) {
                 int idx = c * 4;
-                uint8_t a = state[idx], b = state[idx + 1], d = state[idx + 2], e = state[idx + 3];
-                uint8_t ab = a ^ b, bd = b ^ d, de = d ^ e, ea = e ^ a;
-                state[idx]     = a ^ de ^ aes_xtime(ab);
-                state[idx + 1] = b ^ ea ^ aes_xtime(bd);
-                state[idx + 2] = d ^ ab ^ aes_xtime(de);
-                state[idx + 3] = e ^ bd ^ aes_xtime(ea);
+                uint8_t a = state[idx];
+                uint8_t b = state[idx + 1];
+                uint8_t c_val = state[idx + 2];
+                uint8_t d = state[idx + 3];
+                uint8_t t = a ^ b ^ c_val ^ d;
+                uint8_t u = a;
+                state[idx]     ^= t ^ aes_xtime(a ^ b);
+                state[idx + 1] ^= t ^ aes_xtime(b ^ c_val);
+                state[idx + 2] ^= t ^ aes_xtime(c_val ^ d);
+                state[idx + 3] ^= t ^ aes_xtime(d ^ u);
             }
         }
 
@@ -107,6 +107,11 @@ static void aes128_encrypt_block(const uint8_t *in, const uint8_t *round_keys, u
     }
     memcpy(out, state, 16);
 }
+
+// Challenge-Response Session Nonce State
+static uint64_t s_active_nonce = 0;
+static uint64_t s_nonce_issue_time_us = 0;
+static uint8_t s_nonce_mac[ESP_NOW_ETH_ALEN] = {0};
 
 static void compute_auth_signature(const uint8_t *key, uint64_t nonce, uint32_t auth_token, const char *event, uint8_t *out_sig) {
     uint8_t block[16] = {0};
@@ -129,18 +134,12 @@ static bool ensure_peer_registered(const uint8_t *mac) {
         return true;
     }
 
-    bool is_broadcast = (memcmp(mac, s_broadcast_mac, ESP_NOW_ETH_ALEN) == 0);
-
     esp_now_peer_info_t peer_info = {
         .channel = KEYFOB_WIFI_CHANNEL,
-        .ifidx = WIFI_IF_STA,
-        .encrypt = !is_broadcast, // Enable hardware AES-128 encryption on Unicast peers
+        .ifidx = WIFI_IF_AP,
+        .encrypt = false,
     };
     memcpy(peer_info.peer_addr, mac, ESP_NOW_ETH_ALEN);
-
-    if (!is_broadcast) {
-        memcpy(peer_info.lmk, s_lmk_key, ESP_NOW_KEY_LEN);
-    }
 
     esp_err_t ret = esp_now_add_peer(&peer_info);
     if (ret != ESP_OK) {
@@ -149,8 +148,7 @@ static bool ensure_peer_registered(const uint8_t *mac) {
         return false;
     }
 
-    ESP_LOGI(TAG, "ESP-NOW peer registered successfully (%s): %02X:%02X:%02X:%02X:%02X:%02X",
-             is_broadcast ? "Plain Broadcast" : "AES-128 Encrypted Unicast",
+    ESP_LOGI(TAG, "ESP-NOW peer registered successfully: %02X:%02X:%02X:%02X:%02X:%02X",
              mac[0], mac[1], mac[2], mac[3], mac[4], mac[5]);
     return true;
 }
