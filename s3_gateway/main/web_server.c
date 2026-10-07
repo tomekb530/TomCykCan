@@ -2,6 +2,7 @@
 #include "common_defs.h"
 #include "keyfob_comm.h"
 #include "lua_engine.h"
+#include "c5_bridge.h"
 #include "spi_master_bridge.h"
 #include "spiffs_logger.h"
 #include "esp_app_format.h"
@@ -812,7 +813,7 @@ void status_timer_task(void *pvParameters) {
 
       char status_payload[850];
       snprintf(status_payload, sizeof(status_payload),
-               "{\"t\":\"sys\",\"wifi\":1,\"spi_online\":%d,\"spi_ping_us\":%lu,\"spiffs_used\":%u,\"spiffs_total\":%"
+               "{\"t\":\"sys\",\"wifi\":1,\"spi_online\":%d,\"spi_ping_us\":%lu,\"c5_online\":%d,\"c5_ping_us\":%lu,\"spiffs_used\":%u,\"spiffs_total\":%"
                "u,\"logging\":%d,\"comfort_preview\":%d,\"motor_preview\":%d,\"lua_enabled\":%d,\"lua_status\":\"%s\","
                "\"keyfob_online\":%d,\"keyfob_rssi\":%d,\"keyfob_last_seen\":%" PRIu32 ","
                "\"buses\":["
@@ -820,6 +821,7 @@ void status_timer_task(void *pvParameters) {
                "{\"id\":1,\"tx_cnt\":%lu,\"rx_cnt\":%lu,\"tx_err\":%lu,\"rx_err\":%lu,\"twai_sta\":0}"
                "]}",
                spi_link_online ? 1 : 0, (unsigned long)spi_ping_us,
+               c5_bridge_is_online() ? 1 : 0, (unsigned long)c5_bridge_get_ping_us(),
                (unsigned int)spiffs_used, (unsigned int)spiffs_total,
                logging_enabled ? 1 : 0, comfort_preview_enabled ? 1 : 0,
                motor_preview_enabled ? 1 : 0,

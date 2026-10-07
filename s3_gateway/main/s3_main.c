@@ -6,6 +6,7 @@
 #include "spiffs_logger.h"
 #include "web_server.h"
 #include "wifi_manager.h"
+#include "c5_bridge.h"
 
 static const char *TAG = "S3_MAIN";
 
@@ -96,6 +97,9 @@ void app_main(void) {
 
   // 3. Initialize High-Speed SPI Master with DMA to ESP32-C6 (Core 1)
   init_s3_spi_master();
+
+  // 3.5 Initialize UART Bridge to ESP32-C5 Modem
+  c5_bridge_init(12, 13);
 
   // 4. Create Background Tasks (Core 0 for Network & Storage)
   xTaskCreatePinnedToCore(logging_task, "logging_task", 4096, NULL, 5, NULL, 0);

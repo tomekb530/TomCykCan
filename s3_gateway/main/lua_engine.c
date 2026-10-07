@@ -20,6 +20,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include "c5_bridge.h"
+#include "driver/uart.h"
 
 static const char *TAG = "S3_LUA";
 
@@ -705,6 +707,89 @@ static int lua_get_subscriptions(lua_State *ls) {
   return 1;
 }
 
+// Lua: sendC5Command(cmd_str)
+static int lua_send_c5_command(lua_State *ls) {
+  if (lua_gettop(ls) < 1) {
+    lua_pushboolean(ls, 0);
+    return 1;
+  }
+  
+  size_t len = 0;
+  const char *cmd_str = luaL_checklstring(ls, 1, &len);
+  if (!cmd_str || len == 0) {
+      lua_pushboolean(ls, 0);
+      return 1;
+  }
+  
+  if (!c5_bridge_is_online()) {
+      lua_pushboolean(ls, 0);
+      lua_pushstring(ls, "C5 Modem is offline");
+      return 2;
+  }
+
+  char *clean = malloc(len + 1);
+  if (!clean) {
+      lua_pushboolean(ls, 0);
+      return 1;
+  }
+  for (size_t i = 0; i < len; i++) {
+      char c = cmd_str[i];
+      clean[i] = (c == '\r' || c == '\n') ? ' ' : c;
+  }
+  clean[len] = '\0';
+
+  // Format the command to send over UART
+  char buf[512];
+  snprintf(buf, sizeof(buf), "{\"cmd\":\"exec\",\"data\":\"%s\"}\n", clean);
+  uart_write_bytes(UART_NUM_1, buf, strlen(buf));
+  free(clean);
+  
+  lua_pushboolean(ls, 1);
+  return 1;
+}
+
+// Lua: sendC5Udp(payload_str)
+static int lua_send_c5_udp(lua_State *ls) {
+  if (lua_gettop(ls) < 1) {
+    lua_pushboolean(ls, 0);
+    return 1;
+  }
+  
+  size_t len = 0;
+  const char *payload = luaL_checklstring(ls, 1, &len);
+  if (!payload || len == 0) {
+    lua_pushboolean(ls, 0);
+    return 1;
+  }
+  
+  if (!c5_bridge_is_online()) {
+    lua_pushboolean(ls, 0);
+    lua_pushstring(ls, "C5 Modem is offline");
+    return 2;
+  }
+
+  // Replace any \r or \n with spaces so multi-line strings (like [[ ... ]]) are sent in a single UART frame
+  char *clean = malloc(len + 1);
+  if (!clean) {
+    lua_pushboolean(ls, 0);
+    return 1;
+  }
+  for (size_t i = 0; i < len; i++) {
+    char c = payload[i];
+    clean[i] = (c == '\r' || c == '\n') ? ' ' : c;
+  }
+  clean[len] = '\0';
+
+  // Send over UART using fast prefix "UDP:"
+  uart_write_bytes(UART_NUM_1, "UDP:", 4);
+  uart_write_bytes(UART_NUM_1, clean, len);
+  uart_write_bytes(UART_NUM_1, "\n", 1);
+  
+  free(clean);
+  lua_pushboolean(ls, 1);
+  return 1;
+}
+
 static void setup_lua_vm(void) {
   for (int i = 0; i < MAX_SPAM_SLOTS; i++) {
     spam_slots[i].active = false;
@@ -755,6 +840,10 @@ static void setup_lua_vm(void) {
     lua_register(L, "isHotspotEnabled", lua_is_hotspot_enabled);
     lua_register(L, "isHotspot", lua_is_hotspot_enabled);
     lua_register(L, "isWifiAp", lua_is_hotspot_enabled);
+    lua_register(L, "sendC5Command", lua_send_c5_command);
+    lua_register(L, "sendC5Udp", lua_send_c5_udp);
+    lua_register(L, "c5UdpSend", lua_send_c5_udp);
+    lua_register(L, "sendUdpToScreen", lua_send_c5_udp);
     lua_register(L, "subscribe", lua_subscribe_frame);
     lua_register(L, "subscribeFrame", lua_subscribe_frame);
     lua_register(L, "unsubscribe", lua_unsubscribe_frame);

@@ -980,6 +980,10 @@
                 <span id="keyfob-dot" class="status-dot"></span>
                 <span id="keyfob-text">Pilot: Oczekiwanie...</span>
             </div>
+            <div class="status-badge" id="c5-bridge-badge" style="border-color: rgba(255, 255, 255, 0.1);">
+                <div class="status-dot" id="c5-dot"></div>
+                <span id="c5-bridge-text">Modem C5: Łączenie...</span>
+            </div>
             <div class="status-badge" id="c6-bridge-badge" style="border-color: rgba(255, 255, 255, 0.1);">
                 <span id="c6-dot" class="status-dot"></span>
                 <span id="c6-bridge-text">Mostek C6: Sprawdzanie...</span>
@@ -1159,6 +1163,26 @@
                         <div
                             style="font-size:0.8rem; color:var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
                             Status łącza: <span id="c6-bridge-substatus" style="color:var(--neon-green)">Aktywne</span>
+                        </div>
+                    </div>
+
+                    <div class="card">
+                        <div class="card-title"
+                            style="display:flex; justify-content:space-between; align-items:center; margin-bottom: 0.5rem;">
+                            <span>Modem: ESP32-C5</span>
+                            <span class="badge" id="c5-bridge-card-state" style="color:var(--neon-pink)">OFFLINE</span>
+                        </div>
+                        <div style="font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 0.75rem;">
+                            Hardware UART @ 115200 (Ekran 5GHz)
+                        </div>
+                        <div style="margin-bottom: 0.5rem;">
+                            <div style="font-size:0.85rem; color:var(--text-muted)">Czas odpowiedzi (Ping / RTT):</div>
+                            <div class="font-mono" id="c5-bridge-ping-val"
+                                style="color:var(--neon-blue); font-weight:bold; font-size:1.4rem;">-- µs</div>
+                        </div>
+                        <div
+                            style="font-size:0.8rem; color:var(--text-secondary); border-top: 1px solid var(--border-color); padding-top: 0.5rem;">
+                            Status łącza: <span id="c5-bridge-substatus" style="color:var(--text-muted)">Brak połączenia</span>
                         </div>
                     </div>
 
@@ -1760,6 +1784,38 @@
                             </div>
                         </div>
 
+                        <!-- Sekcja 4.5: Modem ESP32-C5 & Ekran 5GHz -->
+                        <div class="lua-group" data-cat="c5">
+                            <div class="lua-group-header">
+                                <span style="color:var(--neon-blue);">📟 Ekran Android Auto (Modem C5)</span>
+                                <span class="badge" style="color:var(--neon-blue);">5GHz Wi-Fi & UDP</span>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="sendC5Udp c5UdpSend udp ekran wskazniki turbo rpm 5555">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">sendC5Udp(<span class="param">json_str</span>) <span class="ret">-> bool</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('sendC5Udp(\'{\&quot;elements\&quot;:[{\&quot;id\&quot;:\&quot;turbo_gauge\&quot;,\&quot;value\&quot;:50}]}\')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('sendC5Udp(\'{\&quot;elements\&quot;:[{\&quot;id\&quot;:\&quot;turbo_gauge\&quot;,\&quot;value\&quot;:50}]}\')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Błyskawicznie wysyła pakiet JSON przez UDP na port 5555 ekranu Android Auto (animacja zegarów, wskaźniki Turbo, RPM, kontrolki).</div>
+                                <div class="lua-api-example">sendC5Udp('{"elements":[{"id":"turbo_gauge","value":75}]}')</div>
+                            </div>
+
+                            <div class="lua-api-item" data-keywords="sendC5Command cgi exec c5 ekran http 8080 komenda shell">
+                                <div class="lua-api-top">
+                                    <div class="lua-api-sig">sendC5Command(<span class="param">cmd_str</span>) <span class="ret">-> bool</span></div>
+                                    <div class="lua-api-actions">
+                                        <button class="lua-mini-btn" onclick="insertLuaSnippet('sendC5Command(&quot;ifconfig&quot;)')">Wstaw</button>
+                                        <button class="lua-mini-btn" onclick="copySnippetToClipboard('sendC5Command(&quot;ifconfig&quot;)')">Kopiuj</button>
+                                    </div>
+                                </div>
+                                <div class="lua-api-desc">Wysyła polecenie powłoki przez HTTP POST na port 8080 ekranu (CGI <code>/cgi-bin/api?action=exec</code>).</div>
+                                <div class="lua-api-example">sendC5Command("ifconfig")</div>
+                            </div>
+                        </div>
+
                         <!-- Sekcja 5: System, Diody, Czas & Logi -->
                         <div class="lua-group" data-cat="system">
                             <div class="lua-group-header">
@@ -2317,6 +2373,50 @@
             if (luaBadge) {
                 luaBadge.textContent = data.lua_status || (data.lua_enabled ? "Aktywny" : "Wyłączony");
                 luaBadge.style.color = data.lua_enabled ? "var(--neon-green)" : "var(--neon-amber)";
+            }
+
+            // C5 UART Bridge Status UI
+            const isC5Online = (data.c5_online !== undefined) ? !!data.c5_online : false;
+            const c5PingUs = data.c5_ping_us || 0;
+            const c5PingDisplay = c5PingUs < 1000 ? `${c5PingUs} µs` : `${(c5PingUs / 1000).toFixed(1)} ms`;
+
+            const c5Dot = document.getElementById('c5-dot');
+            const c5Text = document.getElementById('c5-bridge-text');
+            const c5Badge = document.getElementById('c5-bridge-badge');
+            const c5CardState = document.getElementById('c5-bridge-card-state');
+            const c5PingVal = document.getElementById('c5-bridge-ping-val');
+            const c5Substatus = document.getElementById('c5-bridge-substatus');
+
+            if (c5Dot && c5Text) {
+                if (isC5Online) {
+                    c5Dot.className = "status-dot connected";
+                    c5Text.textContent = `Modem C5: Połączono (${c5PingDisplay})`;
+                    if (c5Badge) c5Badge.style.borderColor = "rgba(57, 255, 20, 0.3)";
+                } else {
+                    c5Dot.className = "status-dot";
+                    c5Text.textContent = "Modem C5: Brak Połączenia";
+                    if (c5Badge) c5Badge.style.borderColor = "rgba(255, 0, 127, 0.3)";
+                }
+            }
+
+            if (c5CardState) {
+                if (isC5Online) {
+                    c5CardState.textContent = "ONLINE";
+                    c5CardState.style.color = "var(--neon-green)";
+                    if (c5PingVal) c5PingVal.textContent = c5PingDisplay;
+                    if (c5Substatus) {
+                        c5Substatus.textContent = "Aktywne (Hardware UART)";
+                        c5Substatus.style.color = "var(--neon-green)";
+                    }
+                } else {
+                    c5CardState.textContent = "OFFLINE";
+                    c5CardState.style.color = "var(--neon-pink)";
+                    if (c5PingVal) c5PingVal.textContent = "-- µs";
+                    if (c5Substatus) {
+                        c5Substatus.textContent = "Brak połączenia";
+                        c5Substatus.style.color = "var(--text-muted)";
+                    }
+                }
             }
 
             // C6 SPI Inter-Chip Link & Ping Status UI
