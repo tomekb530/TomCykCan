@@ -440,6 +440,19 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
         return ESP_ERR_INVALID_ARG;
     }
 
+    if (s_comm_mutex) xSemaphoreTake(s_comm_mutex, portMAX_DELAY);
+    bool has_peer = s_has_peer;
+    uint8_t target_mac[ESP_NOW_ETH_ALEN];
+    if (has_peer) {
+        memcpy(target_mac, s_peer_mac, ESP_NOW_ETH_ALEN);
+    }
+    if (s_comm_mutex) xSemaphoreGive(s_comm_mutex);
+
+    // Jesli nie znamy jeszcze adresu MAC pilota, nie wysylamy pakietu broadcastem
+    if (!has_peer) {
+        return ESP_OK;
+    }
+
     uint16_t seq = ++s_tx_seq;
     uint16_t payload_len = 0;
     if (payload_json) {
@@ -447,13 +460,6 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
         if (len > KEYFOB_MAX_PAYLOAD_LEN - 1) len = KEYFOB_MAX_PAYLOAD_LEN - 1;
         payload_len = (uint16_t)len;
     }
-
-    const uint8_t *target_mac = s_broadcast_mac;
-    if (s_comm_mutex) xSemaphoreTake(s_comm_mutex, portMAX_DELAY);
-    if (s_has_peer) {
-        target_mac = s_peer_mac;
-    }
-    if (s_comm_mutex) xSemaphoreGive(s_comm_mutex);
 
     esp_err_t ret = send_packet_helper(target_mac, KEYFOB_MSG_EVENT, seq, 0x01, 0, event_name, payload_json, payload_len);
 
@@ -467,14 +473,19 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
 }
 
 esp_err_t keyfob_comm_send_ping(void) {
-    uint16_t seq = ++s_tx_seq;
-    const uint8_t *target_mac = s_broadcast_mac;
     if (s_comm_mutex) xSemaphoreTake(s_comm_mutex, portMAX_DELAY);
-    if (s_has_peer) {
-        target_mac = s_peer_mac;
+    bool has_peer = s_has_peer;
+    uint8_t target_mac[ESP_NOW_ETH_ALEN];
+    if (has_peer) {
+        memcpy(target_mac, s_peer_mac, ESP_NOW_ETH_ALEN);
     }
     if (s_comm_mutex) xSemaphoreGive(s_comm_mutex);
 
+    if (!has_peer) {
+        return ESP_OK;
+    }
+
+    uint16_t seq = ++s_tx_seq;
     return send_packet_helper(target_mac, KEYFOB_MSG_PING, seq, 0, 0, "ping", NULL, 0);
 }
 
