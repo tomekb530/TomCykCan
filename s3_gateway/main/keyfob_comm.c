@@ -153,6 +153,35 @@ static bool ensure_peer_registered(const uint8_t *mac) {
     return true;
 }
 
+static esp_err_t send_packet_helper(const uint8_t *target_mac, keyfob_msg_type_t msg_type, uint16_t seq, uint8_t flags, uint64_t nonce, const char *event_name, const char *payload, uint16_t payload_len) {
+    if (!target_mac) return ESP_ERR_INVALID_ARG;
+    keyfob_packet_t *pkt = (keyfob_packet_t *)malloc(sizeof(keyfob_packet_t));
+    if (!pkt) return ESP_ERR_NO_MEM;
+    memset(pkt, 0, sizeof(keyfob_packet_t));
+
+    pkt->magic = KEYFOB_COMM_MAGIC;
+    pkt->auth_token = KEYFOB_COMM_AUTH_TOKEN;
+    pkt->seq = seq;
+    pkt->msg_type = (uint8_t)msg_type;
+    pkt->flags = flags;
+    pkt->nonce = nonce;
+
+    if (event_name) {
+        snprintf(pkt->event, sizeof(pkt->event), "%s", event_name);
+    }
+    if (payload && payload_len > 0) {
+        size_t len = (payload_len < KEYFOB_MAX_PAYLOAD_LEN - 1) ? payload_len : (KEYFOB_MAX_PAYLOAD_LEN - 1);
+        pkt->payload_len = (uint16_t)len;
+        memcpy(pkt->payload, payload, len);
+        pkt->payload[len] = '\0';
+    }
+
+    size_t packet_size = sizeof(keyfob_packet_t) - KEYFOB_MAX_PAYLOAD_LEN + pkt->payload_len + 1;
+    esp_err_t ret = esp_now_send(target_mac, (const uint8_t *)pkt, packet_size);
+    free(pkt);
+    return ret;
+}
+
 static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int len, int rssi) {
     if (len < (int)(sizeof(keyfob_packet_t) - KEYFOB_MAX_PAYLOAD_LEN)) {
         return;
@@ -218,17 +247,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
             s_nonce_issue_time_us = esp_timer_get_time();
             memcpy(s_nonce_mac, src_mac, ESP_NOW_ETH_ALEN);
 
-            keyfob_packet_t challenge = {
-                .magic = KEYFOB_COMM_MAGIC,
-                .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-                .seq = pkt->seq,
-                .msg_type = KEYFOB_MSG_CHALLENGE,
-                .flags = 0,
-                .nonce = rand_nonce,
-                .payload_len = 0,
-            };
-            snprintf(challenge.event, sizeof(challenge.event), "%s", event_buf);
-            esp_now_send(src_mac, (const uint8_t *)&challenge, sizeof(challenge));
+            send_packet_helper(src_mac, KEYFOB_MSG_CHALLENGE, pkt->seq, 0, rand_nonce, event_buf, NULL, 0);
             ESP_LOGI(TAG, "[Challenge Issued] Sent Nonce 0x%016llX to %02X:%02X:%02X:%02X:%02X:%02X for action '%s'",
                      (unsigned long long)rand_nonce, src_mac[0], src_mac[1], src_mac[2], src_mac[3], src_mac[4], src_mac[5], event_buf);
             break;
@@ -275,16 +294,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
                      rssi, (unsigned long)(age_us / 1000));
 
             // Reply with ACK
-            keyfob_packet_t ack = {
-                .magic = KEYFOB_COMM_MAGIC,
-                .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-                .seq = pkt->seq,
-                .msg_type = KEYFOB_MSG_EVENT_ACK,
-                .flags = 0,
-                .payload_len = 0,
-            };
-            snprintf(ack.event, sizeof(ack.event), "%s", event_buf);
-            esp_now_send(src_mac, (const uint8_t *)&ack, sizeof(ack));
+            send_packet_helper(src_mac, KEYFOB_MSG_EVENT_ACK, pkt->seq, 0, 0, event_buf, NULL, 0);
 
             if (s_rx_callback) {
                 s_rx_callback(event_buf, payload_buf, rssi);
@@ -298,16 +308,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
             s_has_initial_seq = true;
 
             // Reply with Pong
-            keyfob_packet_t pong = {
-                .magic = KEYFOB_COMM_MAGIC,
-                .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-                .seq = pkt->seq,
-                .msg_type = KEYFOB_MSG_PONG,
-                .flags = 0,
-                .payload_len = 0,
-            };
-            snprintf(pong.event, sizeof(pong.event), "pong");
-            esp_err_t res = esp_now_send(src_mac, (const uint8_t *)&pong, sizeof(pong));
+            esp_err_t res = send_packet_helper(src_mac, KEYFOB_MSG_PONG, pkt->seq, 0, 0, "pong", NULL, 0);
             ESP_LOGI(TAG, "[TX PONG] Sent pong (seq %u) to %02X:%02X:%02X:%02X:%02X:%02X (status: %s)",
                      pkt->seq, src_mac[0], src_mac[1], src_mac[2], src_mac[3], src_mac[4], src_mac[5], esp_err_to_name(res));
             break;
@@ -328,16 +329,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
             s_has_initial_seq = true;
 
             if (pkt->flags & 0x01) {
-                keyfob_packet_t ack = {
-                    .magic = KEYFOB_COMM_MAGIC,
-                    .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-                    .seq = pkt->seq,
-                    .msg_type = KEYFOB_MSG_EVENT_ACK,
-                    .flags = 0,
-                    .payload_len = 0,
-                };
-                snprintf(ack.event, sizeof(ack.event), "%s", event_buf);
-                esp_now_send(src_mac, (const uint8_t *)&ack, sizeof(ack));
+                send_packet_helper(src_mac, KEYFOB_MSG_EVENT_ACK, pkt->seq, 0, 0, event_buf, NULL, 0);
             }
 
             if (s_rx_callback) {
@@ -351,16 +343,7 @@ static void on_packet_received(const uint8_t *src_mac, const uint8_t *data, int 
             s_has_initial_seq = true;
 
             if (pkt->flags & 0x01) {
-                keyfob_packet_t ack = {
-                    .magic = KEYFOB_COMM_MAGIC,
-                    .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-                    .seq = pkt->seq,
-                    .msg_type = KEYFOB_MSG_PRESENCE,
-                    .flags = 0,
-                    .payload_len = 0,
-                };
-                snprintf(ack.event, sizeof(ack.event), "presence");
-                esp_now_send(src_mac, (const uint8_t *)&ack, sizeof(ack));
+                send_packet_helper(src_mac, KEYFOB_MSG_PRESENCE, pkt->seq, 0, 0, "presence", NULL, 0);
             }
 
             ESP_LOGI(TAG, "[PKE Motion Presence] Keyfob is active & nearby (RSSI: %d dBm)", rssi);
@@ -457,24 +440,12 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
         return ESP_ERR_INVALID_ARG;
     }
 
-    keyfob_packet_t pkt = {
-        .magic = KEYFOB_COMM_MAGIC,
-        .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-        .seq = ++s_tx_seq,
-        .msg_type = KEYFOB_MSG_EVENT,
-        .flags = 0x01, // Request Ack
-    };
-
-    snprintf(pkt.event, sizeof(pkt.event), "%s", event_name);
-
+    uint16_t seq = ++s_tx_seq;
+    uint16_t payload_len = 0;
     if (payload_json) {
         size_t len = strlen(payload_json);
         if (len > KEYFOB_MAX_PAYLOAD_LEN - 1) len = KEYFOB_MAX_PAYLOAD_LEN - 1;
-        pkt.payload_len = (uint16_t)len;
-        memcpy(pkt.payload, payload_json, len);
-        pkt.payload[len] = '\0';
-    } else {
-        pkt.payload_len = 0;
+        payload_len = (uint16_t)len;
     }
 
     const uint8_t *target_mac = s_broadcast_mac;
@@ -484,12 +455,11 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
     }
     if (s_comm_mutex) xSemaphoreGive(s_comm_mutex);
 
-    size_t packet_size = sizeof(keyfob_packet_t) - KEYFOB_MAX_PAYLOAD_LEN + pkt.payload_len + 1;
-    esp_err_t ret = esp_now_send(target_mac, (const uint8_t *)&pkt, packet_size);
+    esp_err_t ret = send_packet_helper(target_mac, KEYFOB_MSG_EVENT, seq, 0x01, 0, event_name, payload_json, payload_len);
 
     if (ret == ESP_OK) {
         ESP_LOGI(TAG, "[TX] Sent Event '%s' (%u bytes payload) to %02X:%02X:%02X:%02X:%02X:%02X",
-                 event_name, pkt.payload_len, target_mac[0], target_mac[1], target_mac[2], target_mac[3], target_mac[4], target_mac[5]);
+                 event_name, payload_len, target_mac[0], target_mac[1], target_mac[2], target_mac[3], target_mac[4], target_mac[5]);
     } else {
         ESP_LOGE(TAG, "[TX FAIL] Could not send event '%s': %s", event_name, esp_err_to_name(ret));
     }
@@ -497,16 +467,7 @@ esp_err_t keyfob_comm_send_event(const char *event_name, const char *payload_jso
 }
 
 esp_err_t keyfob_comm_send_ping(void) {
-    keyfob_packet_t pkt = {
-        .magic = KEYFOB_COMM_MAGIC,
-        .auth_token = KEYFOB_COMM_AUTH_TOKEN,
-        .seq = ++s_tx_seq,
-        .msg_type = KEYFOB_MSG_PING,
-        .flags = 0,
-        .payload_len = 0,
-    };
-    snprintf(pkt.event, sizeof(pkt.event), "ping");
-
+    uint16_t seq = ++s_tx_seq;
     const uint8_t *target_mac = s_broadcast_mac;
     if (s_comm_mutex) xSemaphoreTake(s_comm_mutex, portMAX_DELAY);
     if (s_has_peer) {
@@ -514,7 +475,7 @@ esp_err_t keyfob_comm_send_ping(void) {
     }
     if (s_comm_mutex) xSemaphoreGive(s_comm_mutex);
 
-    return esp_now_send(target_mac, (const uint8_t *)&pkt, sizeof(pkt));
+    return send_packet_helper(target_mac, KEYFOB_MSG_PING, seq, 0, 0, "ping", NULL, 0);
 }
 
 bool keyfob_comm_is_online(uint32_t *out_last_seen_ms_ago, int8_t *out_rssi) {

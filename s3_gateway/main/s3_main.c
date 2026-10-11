@@ -10,9 +10,31 @@
 
 static const char *TAG = "S3_MAIN";
 
+typedef struct {
+  char event_name[KEYFOB_EVENT_MAX_NAME + 1];
+  char payload_json[KEYFOB_MAX_PAYLOAD_LEN + 1];
+  int rssi;
+} keyfob_rx_evt_msg_t;
+
+static QueueHandle_t s_keyfob_evt_queue = NULL;
+
+static void keyfob_dispatch_task(void *arg) {
+  keyfob_rx_evt_msg_t msg;
+  while (1) {
+    if (xQueueReceive(s_keyfob_evt_queue, &msg, portMAX_DELAY) == pdTRUE) {
+      ESP_LOGI(TAG, "[KeyFob Link] Received Event: '%s' (RSSI: %d dBm) -> Dispatching to Lua", msg.event_name, msg.rssi);
+      process_keyfob_event_in_lua(msg.event_name, msg.payload_json);
+    }
+  }
+}
+
 static void on_keyfob_event_rx(const char *event_name, const char *payload_json, int rssi) {
-  ESP_LOGI(TAG, "[KeyFob Link] Received Event: '%s' (RSSI: %d dBm) -> Dispatching to Lua", event_name, rssi);
-  process_keyfob_event_in_lua(event_name, payload_json);
+  if (!s_keyfob_evt_queue) return;
+  keyfob_rx_evt_msg_t msg = {0};
+  if (event_name) snprintf(msg.event_name, sizeof(msg.event_name), "%s", event_name);
+  if (payload_json) snprintf(msg.payload_json, sizeof(msg.payload_json), "%s", payload_json);
+  msg.rssi = rssi;
+  xQueueSend(s_keyfob_evt_queue, &msg, 0);
 }
 
 // Global Variables Definitions
@@ -71,6 +93,11 @@ void app_main(void) {
   if (log_queue == NULL) {
     ESP_LOGE(TAG, "Failed to create log queue");
     return;
+  }
+
+  s_keyfob_evt_queue = xQueueCreate(20, sizeof(keyfob_rx_evt_msg_t));
+  if (s_keyfob_evt_queue != NULL) {
+    xTaskCreatePinnedToCore(keyfob_dispatch_task, "keyfob_dispatch", 8192, NULL, 5, NULL, 1);
   }
 
   // 1. Initialize Network & Storage (Core 0)
