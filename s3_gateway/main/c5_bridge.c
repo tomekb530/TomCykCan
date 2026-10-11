@@ -36,7 +36,7 @@ static int c5_read_line(char *buf, size_t max_len, TickType_t max_wait_ticks) {
 }
 
 static void c5_bridge_task(void *arg) {
-    char data[BUF_SIZE];
+    static char data[512];
     
     while (1) {
         // Clear any leftover data before pinging
